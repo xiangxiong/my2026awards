@@ -1,0 +1,116 @@
+.card-share {
+  gap: 12px;
+}
+#award-card {
+  display: block;
+  max-width: 100%;
+  width: 286px;
+  width: min(286px, 38svh);
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 8px 26px #0003;
+  -webkit-touch-callout: default;
+}
+.card-share .btn {
+  padding-inline: 12px;
+}
+.card-share + .share-text {
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.card-share ~ .actions {
+  justify-content: center;
+}
+@media (max-width: 430px) {
+  .card-share .btn,
+  .card-share ~ .actions .btn {
+    font-size: 0.9rem;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 375px) {
+  .card-share .btn .icon,
+  .card-share ~ .actions .btn .icon {
+    display: none;
+  }
+}
+.qr-head {
+  margin-bottom: 8px;
+}
+.qr-head h2 {
+  flex: 1;
+  padding-left: 44px;
+  text-align: center;
+  font: 700 1.12rem/1.25 Sans, system-ui, sans-serif;
+  letter-spacing: normal;
+  color: var(--gold);
+}
+.qr-poster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  text-wrap: balance;
+}
+.qr-poster h3 {
+  font: 400 clamp(1.6rem, 6vw, 2rem)/1.08 Display, Georgia, serif;
+  letter-spacing: -0.025em;
+}
+.qr-poster #qr-image {
+  display: grid;
+  place-items: center;
+  width: min(100%, 280px);
+  max-width: clamp(196px, 36svh, 280px);
+  aspect-ratio: 1;
+  margin: 10px 0;
+  color: var(--muted);
+}
+#qr-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  box-shadow: 0 0 0 3px #ffc65b85, 0 8px 36px #efb83b26;
+  -webkit-touch-callout: default;
+}
+.qr-poster .actions {
+  justify-content: center;
+  margin-top: 10px;
+  width: 100%;
+}
+.qr-poster .btn {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+}
+@media (max-height: 720px) {
+  .qr-poster {
+    gap: 5px;
+  }
+  .qr-poster .small {
+    font-size: 0.82rem;
+    line-height: 1.32;
+  }
+  .qr-poster #qr-image {
+    margin: 6px 0;
+  }
+  .qr-poster .actions {
+    margin-top: 5px;
+  }
+  .qr-poster .btn {
+    padding-inline: 8px;
+    font-size: 0.88rem;
+  }
+}
+@media (max-height: 720px) and (max-width: 365px) {
+  .qr-poster .btn {
+    padding-inline: 5px;
+    font-size: 0.82rem;
+  }
+  .qr-poster .btn .icon {
+    display: none;
+  }
+  .qr-poster #qr-image {
+    margin-block: 0;
+  }
+}

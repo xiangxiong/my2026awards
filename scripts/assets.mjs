@@ -27,7 +27,6 @@ const icons = [
   'copy',
   'qr-code',
   'download',
-  'rocket',
   'share-2',
   'check',
   'heart',
@@ -119,7 +118,7 @@ await writeFile(
   dir + '/icons.svg',
   '<svg xmlns="http://www.w3.org/2000/svg">' + symbols.join('') + '</svg>',
 );
-for (const name of ['cup', 'star', 'heart', 'sealed', 'empty'])
+for (const name of ['cup', 'gefei', 'star', 'heart', 'sealed', 'empty'])
   await writeFile(dir + '/' + name + '.svg', trophy(name));
 await writeFile(dir + '/sky.svg', sky());
 await build({

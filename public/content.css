@@ -225,7 +225,7 @@
 .marketing.article h2 { font-size: clamp(1.55rem, 2.6vw, 2.1rem); line-height: 1.15; }
 .marketing.article section > p:not(.lead) { margin-top: 15px; }
 .marketing.article p a,
-.pricing :is(td, p) a {
+.pricing :is(td, p) a:not(.gold-price) {
   display: inline;
   font-weight: 540;
   color: var(--gold);
@@ -234,7 +234,7 @@
   text-underline-offset: .2em;
 }
 .marketing.article p a:hover,
-.pricing :is(td, p) a:hover { text-decoration-color: currentColor; }
+.pricing :is(td, p) a:not(.gold-price):hover { text-decoration-color: currentColor; }
 .marketing.article .cta { padding-top: 48px; }
 
 /* Pricing keeps both plans side by side, including on a phone. */
@@ -313,9 +313,10 @@
 .pricing .wall-plans td:last-child strong { color: var(--gold); }
 .pricing .wall-plans strong { font-size: 1.08em; color: var(--white); }
 .pricing .wall-plans span { font-size: .9em; color: var(--muted); }
+.gold-price { padding-block: 9px; }
+.pricing .gold-price { display: block; margin-block: -9px; }
+.gold-price:hover { text-decoration: underline; text-underline-offset: .2em; }
 .pricing section p { margin-top: 14px; }
-.pricing .checkout-closed { display: flex; gap: 8px; font-size: .92em; }
-.pricing .checkout-closed .icon { margin-top: .28em; }
 .pricing section > .text-link { margin: 4px 0 -10px; gap: 8px; }
 .pricing .btn { margin: 20px 0 5px; }
 .pricing .btn .icon { color: inherit; width: 1.15em; height: 1.15em; }
@@ -430,4 +431,41 @@
   .marketing .award-list .actions { gap: 5px 12px; }
   .marketing .award-list .actions :is(button, a) { font-size: .865rem; }
   .marketing .award-list button[data-copy-name] { padding: 8px 11px; }
+}
+
+/* A single full-width example keeps the original six examples in pairs. */
+.marketing .examples .edition-example {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0 22px;
+  padding: 20px 24px;
+  background: radial-gradient(ellipse 180px 110px at 6% 50%, #f5ab341c, transparent), var(--glass);
+  border: 1px solid #e9b4544d;
+  border-radius: 18px;
+}
+.marketing .examples .edition-example::before { display: none; }
+.marketing .edition-example .btn { margin-top: 0; }
+.marketing .edition-example h3 a { min-height: 38px; }
+.marketing .award-list .edition-badge { justify-self: start; }
+.marketing .award-list .edition-badge ~ .actions { grid-row: 1 / 4; }
+@media (max-width: 820px) {
+  .marketing .examples .edition-example {
+    grid-template-columns: auto 1fr;
+    gap: 10px 14px;
+    padding: 16px;
+  }
+  .edition-example img { width: 60px; height: auto; }
+  .marketing .edition-example .btn { grid-column: 2; justify-self: start; }
+}
+@media (max-width: 520px) {
+  .marketing .examples .edition-example {
+    display: block;
+    padding: 14px;
+  }
+  .edition-example img { float: right; margin: 0 0 4px 8px; }
+  .marketing .edition-example h3 a { line-height: 1.2; padding: 6px 0; }
+  .marketing .edition-example p { clear: both; }
+  .marketing .edition-example .btn { margin-top: 12px; }
 }

@@ -45,6 +45,11 @@ async function device(width, height, timezoneId, reducedMotion = 'no-preference'
   });
   const page = await context.newPage();
   page.on('pageerror', () => problems.add('uncaught browser exception'));
+  page.on('console', message => {
+    // The lost-response test deliberately triggers a failed network request.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:'))
+      problems.add('browser console error');
+  });
   page.on('response', response => {
     if (response.status() >= 400) problems.add('failed page request (' + response.status() + ')');
   });
@@ -150,12 +155,25 @@ async function retryLostResponse(sender, owner, code) {
   assert.equal((await ownerView()).count, 0);
 }
 
+async function checkPng(page, button, image) {
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click(button)]);
+  assert.match(download.suggestedFilename(), /\.png$/);
+  const bytes = await readFile(await download.path());
+  assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.ok((await image.getAttribute('src')) === 'data:image/png;base64,' + bytes.toString('base64'));
+}
+
 async function checkInviteQR(page, invitation) {
-  // Compare the displayed pixels with the public URL's QR matrix, including the quiet zone.
+  await page.click('#qr');
   const image = page.locator('#qr-image img');
   await image.waitFor();
   const matches = await image.evaluate(async (img, url) => {
     await img.decode();
+    if (window.BarcodeDetector && (await window.BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+      const codes = await new window.BarcodeDetector({ formats: ['qr_code'] }).detect(img);
+      return codes.length === 1 && codes[0].rawValue === url;
+    }
+    // Chrome without a QR reader: compare every module, including the four-module quiet zone.
     const expected = window.qrcode(0, 'M');
     expected.addData(url);
     expected.make();
@@ -175,89 +193,125 @@ async function checkInviteQR(page, invitation) {
     return true;
   }, invitation);
   assert.ok(matches, 'QR did not match the public invitation');
-  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download-qr')]);
-  assert.match(download.suggestedFilename(), /\.png$/);
-  const bytes = await readFile(await download.path());
-  assert.equal(await image.getAttribute('src'), 'data:image/png;base64,' + bytes.toString('base64'));
+  const modal = await page.locator('dialog').innerText();
+  assert.match(modal, /What award would you give me\?/);
+  assert.match(modal, /Scan to give me an award\./);
+  assert.doesNotMatch(modal, /\/m\/|MA-[A-Za-z0-9_-]{43}/);
+  if (await page.evaluate(() => navigator.userAgent.includes('MicroMessenger'))) {
+    await page.locator('#qr-save').waitFor();
+    await page.click('#copy-link');
+    await page.getByText('Link copied', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), invitation);
+  }
+  await checkPng(page, '#download-qr', image);
+  await checkWidth(page);
+  await page.click('#close');
 }
 
-async function hackathon(sender) {
-  step = 'creating a Hackathon wall with a mobile WeChat user agent';
+async function gefei(sender) {
+  step = 'predicting Gefei Hackathon Hero with a mobile WeChat user agent';
+  const id = 'gefei-hackathon-hero';
   const owner = await device(360, 800, 'Asia/Shanghai', 'no-preference',
     'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36 MicroMessenger/8.0.49');
+  // Intercept the OS share sheet locally and verify only the chosen preview is passed to it.
+  await owner.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { value: () => true });
+    Object.defineProperty(navigator, 'share', { value: async ({ files, text }) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        window.sharedPreviewMatches = files.length === 1 &&
+          reader.result === document.querySelector('#award-card').src &&
+          text === document.querySelector('.share-text').textContent;
+      };
+      reader.readAsDataURL(files[0]);
+    }});
+  });
+  await owner.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await owner.bringToFront();
   await owner.goto('/');
-  await owner.click('a[href="/hackathon-awards"]');
   await checkHero(owner);
+  await owner.locator('main').getByText('Gefei Hackathon Hero', { exact: true }).first().waitFor();
   await registerCreator(owner);
-  await owner.fill('#nickname', 'Project 星火');
+  await owner.fill('#nickname', 'Kai 星火');
   await owner.click('#start button');
-  await owner.click('#skip');
-  const { code, recoveryCode } = await createdWall(owner);
-  const wall = await (await get(owner, '/api/m/' + code)).json();
-  assert.equal(wall.scene, 'hackathon');
-  assert.equal(wall.mode, 'anytime');
-  assert.deepEqual(wall.predictions, []);
-
-  step = 'checking the automatic Hackathon invitation and downloadable QR';
-  const invitation = origin + '/w/' + code;
-  await checkInviteQR(owner, invitation);
+  const picks = [id, ...predictions.slice(0, 2)];
+  for (const pick of picks) await owner.click('[data-choice="' + pick + '"]');
   await checkWidth(owner);
-  const invite = await owner.locator('dialog').innerText();
-  assert.ok(invite.includes(invitation) && !invite.includes('/m/') && !invite.includes(recoveryCode));
-  await owner.click('#close');
+  await owner.click('#finish');
+  const { code, recoveryCode } = await createdWall(owner);
+  const getWall = async () => (await get(owner, '/api/m/' + code)).json();
+  assert.deepEqual((await getWall()).predictions, picks);
 
-  step = 'sending an anonymous Hackathon trophy';
-  const awards = ['hackathon-hero', 'ship-it', 'creative-genius', 'future-millionaire', 'vibe-coding-master', 'midnight-builder'];
+  step = 'checking the Gefei recipient’s invitation and downloadable QR';
+  const invitation = origin + '/w/' + code;
+  await owner.click('#invite');
+  await checkInviteQR(owner, invitation);
+
+  step = 'sending an anonymous Gefei Hackathon Hero trophy';
   const privateNote = 'A private demo-day memory';
   await sender.bringToFront();
   checkHeaders(await sender.goto(invitation));
-  await sender.locator('[data-choice]').first().waitFor();
-  assert.deepEqual(await sender.locator('[data-choice]').evaluateAll(nodes => nodes.map(n => n.dataset.choice)), awards);
+  assert.equal(await sender.locator('[data-choice]').first().getAttribute('data-choice'), id);
   await checkWidth(sender);
-  await sender.click('[data-choice="ship-it"]');
+  await sender.click('[data-choice="' + id + '"]');
   assert.ok(await sender.isChecked('#anonymous'));
   await sender.fill('#note', privateNote);
   await sender.click('#preview');
+  await checkWidth(sender);
   await sender.click('#give');
   await sender.locator('#own').filter({ hasText: 'Create My Own Award Wall' }).waitFor();
+  assert.match(await sender.locator('main').innerText(), /You just made someone['’]s day!/);
   await checkWidth(sender);
+  assert.equal((await getWall()).trophies[0].awardId, undefined);
 
-  step = 'revealing a Hackathon trophy and checking sharing privacy';
+  step = 'revealing the special trophy and checking predictions after reload';
   await owner.bringToFront();
   await owner.click('#refresh');
   await owner.click('[data-open]');
   await owner.locator('#reveal:not(.opening)').filter({ hasText: privateNote }).waitFor();
-  assert.match(await owner.locator('#reveal').innerText(), /Ship It Award/);
-  await owner.click('#close');
+  assert.match(await owner.locator('#reveal').innerText(), /You['’]re a Gefei Hackathon Hero!/);
+  await owner.click('#preview-card');
+  await owner.locator('#award-card').waitFor();
+  await owner.click('#share-card');
+  await owner.waitForFunction(() => window.sharedPreviewMatches);
+  await checkWidth(owner);
+  checkHeaders(await owner.reload());
+  await owner.getByText(/1 of 3 predictions matched/).first().waitFor();
+  const opened = await getWall();
+  assert.deepEqual(opened.results, [{ awardId: id, count: 1 }]);
+  assert.equal(opened.trophies[0].signature, null);
+
+  step = 'downloading the special award card and checking sharing privacy';
   await owner.click('#share-results');
-  const summary = await owner.locator('dialog .share-text').innerText();
-  assert.ok(summary.includes(origin + '/hackathon-awards') && !summary.includes(code));
+  const card = owner.locator('#award-card');
+  await card.waitFor();
+  await checkWidth(owner);
+  await checkPng(owner, '#download-card', card);
+  await owner.click('#copy-summary');
+  await owner.getByText('Results copied', { exact: true }).waitFor();
+  const summary = await owner.evaluate(() => navigator.clipboard.readText());
+  assert.match(summary, /I just received the Gefei Hackathon Hero Award!/);
+  assert.match(summary, /Built and shipped at Gefei Hackathon 2026\./);
   const publicData = await (await get(sender, '/api/w/' + code)).text();
   for (const secret of [privateNote, recoveryCode, '/m/' + code]) {
     assert.ok(!summary.includes(secret) && !publicData.includes(secret));
   }
+  await owner.click('#toggle-summary');
+  assert.match(await owner.locator('.share-text').innerText(), /I guessed 1 out of 3!.*Gefei Hackathon Hero/);
 
-  step = 'creating a second Hackathon wall after sending and checking both scenes in My walls';
+  step = 'creating a new wall and invitation after giving the special trophy';
   await sender.bringToFront();
   await sender.click('#own');
-  await sender.waitForURL(origin + '/hackathon-awards#create');
-  await sender.fill('#nickname', 'Kai');
+  await sender.waitForURL(origin + '/#create');
+  await sender.fill('#nickname', 'Robin');
   await sender.click('#start button');
-  const picks = awards.slice(3);
-  for (const id of picks) await sender.click('[data-choice="' + id + '"]');
-  const [request] = await Promise.all([
-    sender.waitForRequest(origin + '/api/create'),
-    sender.click('#finish'),
-  ]);
+  const [request] = await Promise.all([sender.waitForRequest(origin + '/api/create'), sender.click('#skip')]);
   const child = await createdWall(sender);
-  if (await sender.locator('body').getAttribute('data-events') === '1') assert.equal(request.postDataJSON().source, code);
-  const next = await (await get(sender, '/api/m/' + child.code)).json();
-  assert.equal(next.scene, 'hackathon');
-  assert.deepEqual(next.predictions, picks);
-  await sender.goto('/mine');
-  await sender.locator('a[href="/m/' + child.code + '"]').filter({ hasText: /Hackathon/ }).waitFor();
-  assert.equal(await sender.locator('a[href^="/m/"]').count(), 2);
-  await checkWidth(sender);
+  if ((await sender.locator('body').getAttribute('data-events')) === '1')
+    assert.equal(request.postDataJSON().source, code);
+  assert.notEqual(child.code, code);
+  await sender.click('#invite');
+  await checkInviteQR(sender, origin + '/w/' + child.code);
 }
 
 async function exercise() {
@@ -283,7 +337,8 @@ async function exercise() {
 
   step = 'searching the award library and clearing a preselected prediction';
   await c.goto('/funny-awards-for-friends');
-  assert.equal(await c.locator('[data-award]:visible').count(), 30);
+  assert.equal(await c.locator('[data-award]:visible').count(), 31);
+  await c.locator('#gefei-hackathon-hero[data-award]').waitFor();
   await c.selectOption('#award-category', 'Funny');
   await c.fill('#award-search', 'Meme Curator');
   assert.equal(await c.locator('[data-award]:visible').count(), 1);
@@ -324,10 +379,7 @@ async function exercise() {
   await a.getByText('Invite copied', { exact: true }).waitFor();
   assert.equal(await a.evaluate(() => navigator.clipboard.readText()),
     'I guessed which 3 awards I’d get this year. Give me one and tell me why 🏆 You can stay anonymous. ' + invitation);
-  await a.click('#qr');
-  await a.locator('#qr-image svg').waitFor();
-  await checkWidth(a);
-  await a.click('#close');
+  await checkInviteQR(a, invitation);
 
   step = 'B viewing an invitation at 360px';
   await b.bringToFront();
@@ -442,7 +494,7 @@ async function exercise() {
   await checkWidth(c);
   step = 'retrying a lost response and withdrawing on the new wall';
   await retryLostResponse(c, b, child.code);
-  await hackathon(b);
+  await gefei(b);
   step = 'checking browser errors';
   assert.equal(problems.size, 0, [...problems].join(', '));
 }
@@ -465,4 +517,4 @@ try {
   }
   await browser?.close();
 }
-if (!process.exitCode) console.log('Friendship and Hackathon mobile flows, QR download, privacy, recovery and deletion passed.');
+if (!process.exitCode) console.log('Regular and Gefei award flows, QR and card downloads, privacy, recovery and deletion passed.');

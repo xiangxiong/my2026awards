@@ -1,3 +1,4 @@
+import { gefeiHero } from '../lib/awards.ts';
 import { esc, icon } from '../lib/html.ts';
 import {
   api,
@@ -8,6 +9,7 @@ import {
   codeOfPage,
   confirmAction,
   dialog,
+  editionBadge,
   el,
   event,
   focusFlow,
@@ -36,15 +38,7 @@ export async function guest() {
     name = esc(w.name);
   const make = '<a class="btn primary" href="/">Make my own wall</a>';
   theme(w);
-  if (!w.owner) {
-    const record = () => {
-      event('invite_opened', code);
-      window.removeEventListener('pointerdown', record);
-      window.removeEventListener('keydown', record);
-    };
-    window.addEventListener('pointerdown', record);
-    window.addEventListener('keydown', record);
-  }
+  if (!w.owner) event('invite_opened', code);
   const withdraw = () =>
     confirmAction(
       'Withdraw your award?',
@@ -59,8 +53,12 @@ export async function guest() {
     app.innerHTML = `<div class="center stack">
       ${id ? art(shape(id)) : '<div class="big-icon">' + icon('circle-check') + '</div>'}
       <h1>${id ? `You gave ${name} the ${esc(award(id).name)} award!` : `You’ve already given ${name} an award.`}</h1>
-      <p>Want to know what your friends would give you?</p>
-      <div class="actions"><a href="/#create" id="own" class="btn primary">${icon('trophy')} Get my own awards</a><span id="back-wall"></span></div>
+      <div class="gift-next">
+        <h3>You just made someone's day! 🎉</h3>
+        <p>Now it's your turn to receive an award.<br>What would your friends give you?</p>
+        <a href="/#create" id="own" class="btn primary">${icon('trophy')} Create My Own Award Wall</a>
+        <div id="back-wall"></div>
+      </div>
       <p class="small muted">You can withdraw this award from this browser.</p>${btn('withdraw', 'Withdraw my award', 'text-link', 'undo-2')}</div>`;
     focusFlow();
     on('#own', () => {
@@ -113,6 +111,7 @@ export async function guest() {
     const area = el('#note-area');
     area.hidden = !item;
     if (!item) return;
+    event('award_selected', code, item.id);
     el('#pick').textContent = item.name;
     note.placeholder = item.prompt;
     area.scrollIntoView({ block: 'nearest' });
@@ -141,7 +140,7 @@ export async function guest() {
     modal(
       'Preview your award',
       `<div class="center stack">
-    ${art(shape(id))}<h3>${esc(award(id).name)}</h3>
+    ${art(shape(id))}${id === gefeiHero.id ? editionBadge : ''}<h3>${esc(award(id).name)}</h3>
     ${data.note ? `<blockquote>${esc(data.note)}</blockquote>` : ''}
     <p>From ${esc(data.signature || 'Anonymous')}</p>
     <p class="muted small">Only ${name} can read your note. An inside joke may still give you away.</p>

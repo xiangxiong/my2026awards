@@ -1159,16 +1159,6 @@ blockquote {
     400 1.6rem/1.1 Display,
     serif;
 }
-#qr-image:empty {
-  display: none;
-}
-#qr-image svg {
-  background: white;
-  display: block;
-  width: min(220px, 100%);
-  height: auto;
-  margin: auto;
-}
 .trophy-art {
   display: block;
   width: min(154px, 53%);
@@ -1438,4 +1428,94 @@ progress::-moz-progress-bar {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.edition-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  font: 700 0.7rem/1.4 Sans, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+  border-radius: 20px;
+  border: 1px solid #e7af546b;
+  background: #e7af5412;
+}
+.choices [data-choice="gefei-hackathon-hero"] {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  justify-items: start;
+  gap: 14px;
+  padding: 14px 18px;
+  text-align: left;
+}
+.choices .trophy-art {
+  width: 68px;
+}
+.choices strong,
+.choices small {
+  display: block;
+  margin-top: 4px;
+}
+.choices strong {
+  font-size: 1.1rem;
+}
+.choices small {
+  line-height: 1.4;
+  font-weight: 480;
+}
+#reveal.edition-reveal {
+  position: relative;
+  isolation: isolate;
+  gap: 12px;
+}
+.edition-reveal::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -18px;
+  width: 100%;
+  height: 245px;
+  background: url('/bundle/sky.svg') center/cover, radial-gradient(ellipse closest-side, #ffb32950, transparent);
+  mask-image: radial-gradient(ellipse closest-side, black 60%, transparent);
+  pointer-events: none;
+}
+.opening.edition-reveal::before {
+  animation: starlight 1.1s ease-out;
+}
+@keyframes starlight {
+  0% { transform: scale(0.45); opacity: 0; }
+  64% { transform: scale(1.09); filter: brightness(1.5); }
+  100% { transform: scale(1); }
+}
+.plaque .edition-badge {
+  margin-bottom: 10px;
+}
+.congratulations {
+  white-space: pre-line;
+  margin: 12px auto;
+  line-height: 1.36;
+  font-weight: 560;
+}
+.gift-next {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 22px 0 6px;
+  border-top: 1px solid var(--line);
+}
+.gift-next p { color: var(--muted); }
+#back-wall:empty { display: none; }
+@media (max-width: 480px) {
+  .choices [data-choice="gefei-hackathon-hero"] {
+    gap: 9px;
+    padding: 12px 10px;
+  }
+  .choices .trophy-art { width: 50px; }
+  .choices strong { font-size: 1rem; }
+  .choices .edition-badge { letter-spacing: 0.04em; font-size: 0.625rem; padding: 2px 6px; }
+  .edition-reveal::before { height: 190px; }
+  #own { padding-inline: 12px; }
 }

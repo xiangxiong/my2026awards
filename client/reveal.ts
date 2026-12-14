@@ -1,14 +1,17 @@
 import { config } from '../lib/config.ts';
+import { gefeiHero } from '../lib/awards.ts';
 import { esc } from '../lib/html.ts';
-import { art, award, btn, dialog, el, event, modal, on, picker, shape, type Trophy } from './common.ts';
+import { art, award, btn, dialog, editionBadge, el, event, modal, on, picker, shape, type Trophy } from './common.ts';
 
 export function reveal(trophy: Trophy, sample = false, after = '', animate = true) {
   const id = trophy.awardId!;
+  const special = id === gefeiHero.id;
   modal(
     sample ? 'Sample wall · Maya' : 'Your trophy',
-    `<div id="reveal" class="stack center ${animate ? 'opening' : ''}">
+    `<div id="reveal" class="stack center ${animate ? 'opening' : ''} ${special ? 'edition-reveal' : ''}">
     ${art(shape(id))}
-    <div class="plaque"><h2>${esc(award(id).name)}</h2>
+    <div class="plaque">${special ? editionBadge : ''}<h2>${esc(award(id).name)}</h2>
+    ${special ? `<p class="congratulations">${esc(gefeiHero.revealMessage)}</p>` : ''}
     <p class="small muted">From ${esc(trophy.signature || 'Anonymous')}</p></div>
     ${trophy.note ? `<blockquote>${esc(trophy.note)}</blockquote>` : ''}
     ${after}
@@ -36,11 +39,12 @@ const example: Record<string, string> = {
   'snack-hero': 'That emergency bag of pretzels saved the road trip. I owe you a lifetime supply.',
 };
 export function sample(id: string) {
+  const special = id === gefeiHero.id;
   reveal(
-    { id, awardId: id, note: example[id], openedAt: 1 },
+    { id, awardId: id, note: special ? gefeiHero.example : example[id], openedAt: 1 },
     true,
-    `<p><strong>2 of 3 predictions matched</strong></p>
-    <p class="small muted">Maya guessed Best Listener, Meme Curator and Group Chat MVP. Friends gave her Best Listener twice, Meme Curator and Snack Hero. A repeat counts as one match.</p>
+    `${special ? `<p class="gold">${esc(gefeiHero.slogan)}</p>` : `<p><strong>2 of 3 predictions matched</strong></p>
+    <p class="small muted">Maya guessed Best Listener, Meme Curator and Group Chat MVP. Friends gave her Best Listener twice, Meme Curator and Snack Hero. A repeat counts as one match.</p>`}
     <div class="actions">${btn('replay', 'Replay', 'secondary', 'refresh-cw')}${btn('view-guest', 'See a friend’s view', 'secondary', 'eye')}</div>`,
   );
   on('#replay', () => sample(id));

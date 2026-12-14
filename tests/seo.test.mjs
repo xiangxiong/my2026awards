@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { awards } from '../lib/awards.ts';
+import { awards, gefeiHero } from '../lib/awards.ts';
 import { config, settings } from '../lib/config.ts';
 import { content } from '../lib/content.ts';
 import { discovery, frame, home, pages } from '../lib/site.ts';
 
 const library = '/funny-awards-for-friends';
+const testCheckoutUrl = 'https://pancake.waffo.ai/store/my-2026-awards-01xgzc0e/checkout/cs_f552135a-bf96-7fc1-3cd4-844853aacde9?pid=PROD_7JXTwpSgXxwYxz3UQAh8vL&test=true';
 const publicPaths = ['/', library, '/pricing', '/help', '/privacy', '/terms', '/refunds', '/contact'];
 const indexablePaths = ['/', library, '/pricing', '/help'];
 const request = new URL('http://127.0.0.1:5178/?award=best-listener&utm_campaign=not-canonical');
@@ -75,6 +76,7 @@ test('nonproduction, missing or invalid origins cannot advertise indexable pages
       const html = render(path, site);
       assert.equal(metadata(html, 'robots'), 'noindex, nofollow');
       assert.ok(html.includes(`rel="canonical" href="${site.origin + path}"`));
+      assert.doesNotMatch(html, /<iframe|pvuv\.ai/);
     }
   }
 });
@@ -103,12 +105,14 @@ test('public initial HTML has unique metadata, a canonical URL, one heading and 
     titles.add(title);
     descriptions.add(description);
     const externalScripts = [...html.matchAll(/<script[^>]+src="((?:https?:)?\/\/[^"]+)"/gi)].map(m => m[1]);
-    assert.deepEqual(externalScripts, ['https://www.pvuv.ai/f.js'], path);
+    assert.deepEqual(externalScripts, [], path);
+    assert.ok(html.includes(`sandbox="allow-scripts" referrerpolicy="no-referrer" src="${path}"`), path);
 
     for (const [anchor] of html.matchAll(/<a\b[^>]*>/gi)) {
       const href = anchor.match(/href="([^"]+)"/)?.[1];
       assert.ok(href?.trim() && href !== '#', `Empty link on ${path}`);
-      const url = new URL(href, origin + path);
+      const url = new URL(href.replaceAll('&amp;', '&'), origin + path);
+      if (['/', '/pricing'].includes(path) && url.href === testCheckoutUrl) continue;
       assert.equal(url.origin, origin, href);
       if (['/mine', '/recover'].includes(url.pathname)) continue;
       const target = bodies.get(url.pathname);
@@ -128,6 +132,7 @@ test('parameterised home URLs stay out of the index', () => {
   const html = frame(live, '/', home(), 'home', false, '?award=best-listener');
   assert.equal(metadata(html, 'robots'), 'noindex, nofollow');
   assert.ok(html.includes(`rel="canonical" href="${origin}/"`));
+  assert.match(html, /<iframe[^>]+src="\/"/);
 });
 
 test('home includes the creator, interactive sample, scoring explanation and FAQ without JS', () => {
@@ -173,15 +178,27 @@ test('the offer graph only lists available products and agrees with visible pric
     assert.deepEqual(app.offers.map(item => [item.price, item.priceCurrency]),
       paid ? [['0', 'USD'], ['4.99', 'USD']] : [['0', 'USD']]);
     assert.doesNotMatch(scripts[0][1], /aggregateRating|review|FAQPage/i);
-    for (const page of [html, render('/pricing', live, paid)]) {
-      assert.match(text(page), /\$4\.99 USD once per wall/);
-      assert.equal(page.includes('Checkout is closed'), !paid);
-      assert.equal(page.includes('Choose a wall to upgrade'), paid);
+    assert.equal(html.includes('Test checkout only'), !paid);
+    assert.match(text(html), /\$4\.99 USD once per wall/);
+  }
+});
+
+test('Gold prices and checkout links open the same Waffo test session in a new tab', () => {
+  for (const paid of [false, true]) {
+    for (const path of ['/', '/pricing']) {
+      const html = content(path, paid, '', '');
+      const links = [...html.matchAll(/<a\b[^>]*href="(https:\/\/[^"]+)"[^>]*>.*?<\/a>/gs)];
+      assert.deepEqual(links.map(([link]) => text(link)), ['$4.99 USD once per wall', 'Open Waffo test checkout']);
+      for (const [link, href] of links) {
+        assert.equal(href.replaceAll('&amp;', '&'), testCheckoutUrl);
+        assert.match(link, /target="_blank"/);
+        assert.match(link, /rel="noopener noreferrer"/);
+      }
     }
   }
 });
 
-test('pricing compares the configured walls and only links to upgrades when checkout is open', () => {
+test('pricing compares the configured walls and only links to real upgrades when checkout is open', () => {
   for (const paid of [false, true]) {
     const html = content('/pricing', paid, '', '');
     const table = html.match(/<table aria-labelledby="wall-plans"[^>]*>(.*?)<\/table>/s)?.[1];
@@ -191,17 +208,33 @@ test('pricing compares the configured walls and only links to upgrades when chec
     assert.match(text(table), /Gold Spotlight.*Celebration effect/);
     assert.ok(html.includes(`all ${awards.length} awards`));
     assert.equal(html.includes('href="/mine"'), paid);
-    assert.equal(html.includes('Waffo'), paid);
+    assert.match(table, /<td><strong>\$0<\/strong><\/td>/);
     for (const link of ['/#create', '/recover', '/refunds']) assert.ok(html.includes(`href="${link}"`));
   }
 });
 
+test('the special edition links to Award Ideas and leaves the homepage hero and capacity unchanged', () => {
+  const html = render('/');
+  assert.doesNotMatch(home(), /gefei|hackathon/i);
+  assert.match(html, /Awards you could get[\s\S]+Special Edition · 2026[\s\S]+Gefei Hackathon Hero/);
+  assert.ok(html.includes(gefeiHero.description));
+  assert.ok(html.includes(`href="${library}#gefei-hackathon-hero"`));
+  assert.ok(html.includes(`Browse all ${awards.length} awards`));
+  assert.equal(config.gold, 30);
+  assert.equal(config.free, 12);
+  const ideas = render(library);
+  assert.ok(ideas.includes('id="gefei-hackathon-hero"'));
+  assert.match(ideas, /<title>31 Funny Awards for Friends/);
+  assert.match(metadata(ideas, 'description'), /31 awards/);
+});
+
 test('all award IDs, prompts, example notes and preselection links are available in HTML', () => {
   const html = render(library);
-  assert.equal(awards.length, 30);
-  assert.equal(new Set(awards.map(item => item.id)).size, 30);
-  assert.equal(html.match(/data-category=/g)?.length, 6);
-  assert.equal(html.match(/Sample note/g)?.length, 6);
+  assert.equal(awards.length, 31);
+  assert.equal(new Set(awards.map(item => item.id)).size, awards.length);
+  const categories = new Set(awards.map(item => item.category));
+  assert.equal(html.match(/data-category=/g)?.length, categories.size);
+  assert.equal(html.match(/Sample note/g)?.length, categories.size);
   assert.match(html, /type="search"/);
   for (const award of awards) {
     assert.ok(html.includes(award.prompt));
@@ -241,6 +274,7 @@ test('private and invitation metadata omit the wall code, nickname, notes, predi
   for (const path of ['/mine', '/recover', '/checkout', '/order', '/result', '/w/' + code, '/m/' + code]) {
     const html = frame(live, path, 'Private nickname and note', 'private', true);
     assert.equal(metadata(html, 'robots'), 'noindex, nofollow');
+    assert.doesNotMatch(html, /<iframe|pvuv\.ai/);
     const head = html.split('</head>')[0];
     assert.doesNotMatch(head, /canonical|og:url|secretPublicCode|Private nickname|Maya|Best Listener|application\/ld\+json|Gold Wall Pass/);
   }

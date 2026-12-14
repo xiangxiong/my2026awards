@@ -6,6 +6,7 @@ import { createTestEnvironment, createTestClient } from "./d1-fixture.mjs";
 
 const start = Date.parse("2026-12-14T14:30:00Z");
 const picks = ["best-listener", "meme-curator", "chat-mvp"];
+const hero = "gefei-hackathon-hero";
 const greeting = "You stayed on the phone until I got home. I still remember that.";
 const create = (options = {}) => ({
   requestId: crypto.randomUUID(), name: "  Maya  ", predictions: picks, theme: "Midnight",
@@ -35,7 +36,11 @@ function setup(t, metrics = true) {
       open: async (body = { all: true }) => (await owner.request(manage + "/open", body)).data,
     };
   };
-  return { ...fx, owner, friend, client, wall, one, events, clock: ms => { now = ms; } };
+  return {
+    ...fx, owner, friend, client, wall, one, events,
+    clock: ms => { now = ms; },
+    track: enabled => { metrics = enabled; },
+  };
 }
 
 test("isolated visitors, private award, browser revisit, recovery and independent child wall", async t => {
@@ -112,6 +117,151 @@ test("isolated visitors, private award, browser revisit, recovery and independen
   assert.equal((await client().request("/api/create", create({ source: code }))).status, 200);
   assert.equal(events("child_wall_created"), 1);
   assert.equal(one("SELECT COUNT(*) n FROM ma_referrals").n, 1);
+});
+
+test("Gefei gifts keep anonymous notes private, count repeats once in predictions and track real actions", async t => {
+  const { owner, friend, client, wall, sqlite, events } = setup(t);
+  const { code, recoveryCode, invite, manage, view, send, open } = await wall({
+    predictions: [hero, "best-listener", "chat-mvp"],
+  });
+  const log = (who, event, action, award_id = hero) => who.request("/api/event", {
+    event, action, code, award_id, award_type: "forged", note: greeting, recoveryCode, name: "Maya",
+  });
+  for (const action of ["link", "qr", "qr_download"])
+    assert.equal((await log(owner, "invite_action", action)).status, 200);
+  assert.equal((await log(friend, "invite_action", "qr_download")).status, 403);
+  assert.equal((await log(owner, "result_shared", "card")).status, 400);
+  for (const bad of [null, [hero], "unknown", recoveryCode])
+    assert.equal((await log(friend, "award_selected", null, bad)).status, 400);
+  await log(owner, "award_selected");
+  assert.equal(events("award_selected"), 0);
+  await log(friend, "award_selected");
+  await log(friend, "award_selected");
+  assert.equal(events("award_selected"), 1);
+  const gift = give({ awardId: hero, signature: "Discard me" });
+  assert.equal((await send(gift)).status, 200);
+  assert.equal((await send(gift)).status, 200);
+  assert.equal((await send(give({ awardId: hero }))).data.error, "already_sent");
+  await log(friend, "award_selected", null, "brave");
+  await send(give({ awardId: hero, anonymous: false, signature: "Finch" }), client());
+  await send(give(), client());
+  const sealed = await view();
+  assert.equal(sealed.matches, 0);
+  assert.equal(sealed.count, 3);
+  assert.ok(sealed.trophies.every(trophy => !trophy.awardId && !trophy.note && !trophy.signature));
+  const first = await open({ id: sealed.trophies[0].id });
+  assert.equal(first.matches, 1);
+  assert.equal(first.trophies[0].signature, null);
+  assert.equal(first.trophies[0].note, greeting);
+  const opened = await open();
+  assert.equal(opened.matches, 2);
+  assert.equal(opened.trophies[1].signature, "Finch");
+  assert.deepEqual(opened.results, [{ awardId: hero, count: 2 }, { awardId: "best-listener", count: 1 }]);
+  assert.deepEqual(await view(), opened);
+  assert.deepEqual(await open(), opened);
+  assert.equal((await friend.request(manage)).status, 403);
+  const preview = JSON.stringify((await friend.request(invite)).data);
+  for (const secret of [greeting, recoveryCode, "/m/", hero, "Finch", "Discard me"]) assert.ok(!preview.includes(secret));
+  assert.equal((await log(owner, "result_shared", "card")).status, 200);
+  const child = create({ source: code, predictions: [] });
+  const result = await friend.request("/api/create", child);
+  assert.equal(result.status, 200);
+  assert.deepEqual((await friend.request("/api/create", child)).data, result.data);
+  assert.equal(events("child_wall_created"), 1);
+  const details = event => sqlite.prepare("SELECT detail FROM ma_events WHERE event=? ORDER BY rowid")
+    .all(event).map(r => r.detail);
+  const special = { award_id: hero, award_type: "special_edition" };
+  const standard = { award_id: "best-listener", award_type: "standard" };
+  assert.deepEqual(details("invite_action"), ["link", "qr", "qr_download"]);
+  assert.deepEqual(details("result_shared"), ["card"]);
+  assert.deepEqual(details("award_selected").map(JSON.parse), [special]);
+  for (const event of ["award_sent", "award_opened"])
+    assert.deepEqual(details(event).map(JSON.parse), [special, special, standard]);
+  const logs = JSON.stringify(sqlite.prepare("SELECT * FROM ma_events").all());
+  for (const secret of [greeting, code, recoveryCode, "Maya", "chat-mvp", "forged", "Finch", "Discard me"])
+    assert.ok(!logs.includes(secret));
+});
+
+test("withdraw and remove erase the choice from analytics even after tracking is turned off", async t => {
+  const { owner, friend, client, wall, sqlite, events, track } = setup(t);
+  const { code, invite, manage, send, open } = await wall({ predictions: [] });
+  const other = client();
+  for (const [who, awardId] of [[friend, hero], [other, "brave"]]) {
+    await who.request("/api/event", { code, event: "award_selected", award_id: awardId });
+    await send(give({ awardId }), who);
+  }
+  const { trophies } = await open();
+  const logs = () => JSON.stringify(sqlite.prepare("SELECT * FROM ma_events").all());
+  assert.equal(events("award_selected"), 2);
+  assert.ok(logs().includes(hero));
+  track(false);
+  assert.equal((await friend.request(invite + "/withdraw", {})).status, 200);
+  assert.ok(!logs().includes(hero));
+  assert.ok(logs().includes("brave"));
+  assert.equal(events("award_selected"), 1);
+  assert.equal((await owner.request(manage + "/remove", { id: trophies[1].id })).status, 200);
+  assert.ok(!logs().includes("brave"));
+  assert.equal(events("award_selected"), 0);
+  assert.equal(events("award_sent"), 2);
+  assert.equal(events("award_opened"), 2);
+});
+
+test("a saved Gold wall and invitation keep their original data, permissions and 30 slots", async t => {
+  const { env, sqlite, owner, friend } = setup(t);
+  await owner.request("/api/me");
+  const device = await session(new Request("https://local.test/", { headers: { cookie: owner.cookie } }), env.DB);
+  sqlite.exec(`
+    INSERT INTO ma_walls(id,code,request_hash,name,year,theme,predictions,mode,capacity,gold_at,created_at)
+      VALUES ('old','0123456789abcdef','hash','Maya',2026,'Midnight','["brave","chat-mvp","best-listener"]','anytime',30,2,1);
+    INSERT INTO ma_trophies(id,wall_id,award_id,note,anonymous,sender_hash,request_hash,created_at,opened_at)
+      VALUES ('gift','old','brave','A private message',1,'sender','gift-hash',3,4);
+  `);
+  sqlite.prepare("INSERT INTO ma_owners(wall_id,session_hash,created_at) VALUES('old',?,1)").run(device.hash);
+  const invite = "/api/w/0123456789abcdef", manage = "/api/m/0123456789abcdef";
+  const preview = (await friend.request(invite)).data;
+  assert.equal(preview.capacity, 30);
+  assert.equal(preview.count, 1);
+  assert.equal((await friend.request(manage)).status, 403);
+  assert.equal((await friend.request(invite + "/send", give({ awardId: hero }))).status, 200);
+  const opened = (await owner.request(manage + "/open", { all: true })).data;
+  assert.equal(opened.gold, true);
+  assert.equal(opened.capacity, 30);
+  assert.equal(opened.matches, 1);
+  assert.equal(opened.trophies[0].note, "A private message");
+  assert.equal(opened.trophies[1].awardId, hero);
+});
+
+test("previous Hackathon Hero IDs and new gifts count as one prediction without rewriting old data", async t => {
+  const { client, wall, sqlite, one } = setup(t);
+  const { send, open } = await wall();
+  await send();
+  sqlite.exec(`
+    UPDATE ma_walls SET predictions='["hackathon-hero","chat-mvp","brave"]';
+    UPDATE ma_trophies SET award_id='hackathon-hero';
+  `);
+  await send(give({ awardId: hero }), client());
+  const result = await open();
+  assert.deepEqual(result.predictions, [hero, "chat-mvp", "brave"]);
+  assert.deepEqual(result.results, [{ awardId: hero, count: 2 }]);
+  assert.equal(result.matches, 1);
+  assert.ok(result.trophies.every(t => t.awardId === hero));
+  assert.equal(one("SELECT count(*) n FROM ma_trophies WHERE award_id='hackathon-hero'").n, 1);
+});
+
+test("timed Gefei gifts unlock alongside older awards and preserve their original score", async t => {
+  const { owner, client, wall, events, clock } = setup(t);
+  const { manage, invite, send, view, open } = await wall({ mode: "nye", timeZone: "Asia/Shanghai" });
+  await send();
+  assert.equal((await send(give({ awardId: hero }), client())).status, 200);
+  assert.equal((await owner.request(manage + "/open", { all: true })).data.error, "locked");
+  assert.equal(events("award_opened"), 0);
+  assert.ok(!JSON.stringify(await view()).includes(hero));
+  clock(Date.parse("2026-12-31T12:00:00Z"));
+  assert.equal((await client().request(invite)).data.closed, true);
+  const opened = await open();
+  assert.deepEqual(opened.predictions, picks);
+  assert.equal(opened.matches, 1);
+  assert.deepEqual(opened.results, [{ awardId: "best-listener", count: 1 }, { awardId: hero, count: 1 }]);
 });
 
 test("Maya’s 4 awards, ties, opened-only scoring, removal and anti-abuse block", async t => {
@@ -339,7 +489,7 @@ test("analytics are opt-in, allowlisted and separate from sample data and link p
   assert.equal(events("result_shared"), 1);
   const logs = JSON.stringify(sqlite.prepare("SELECT * FROM ma_events").all());
   assert.ok(!logs.includes(code));
-  assert.doesNotMatch(logs, /Maya|stayed on the phone|best-listener|private info/);
+  assert.doesNotMatch(logs, /Maya|stayed on the phone|meme-curator|chat-mvp|private info/);
   const disabled = setup(t, false);
   const second = await disabled.wall();
   await second.send();

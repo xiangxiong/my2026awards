@@ -1,3 +1,4 @@
+import { canonicalAwardId } from '../lib/awards.ts';
 import { config } from '../lib/config.ts';
 import { esc, icon } from '../lib/html.ts';
 import { api, award, btn, el, focusFlow, on, picker, run, toast, uuid, validName } from './common.ts';
@@ -6,7 +7,7 @@ import { owner } from './owner.ts';
 export function creator() {
   const start = el<HTMLFormElement>('#start');
   const nameBox = el<HTMLInputElement>('#nickname');
-  const preselect = new URL(location.href).searchParams.get('award');
+  const preselect = canonicalAwardId(new URL(location.href).searchParams.get('award') || '');
   const predictions = preselect && award(preselect) ? [preselect] : [];
   const requestId = uuid();
   let source: string | undefined;

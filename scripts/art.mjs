@@ -67,7 +67,28 @@ const handle = `<path d="M90 73C25 23 5 75 22 124C39 170 85 157 112 203" fill="n
 <path d="M33 113Q1 117 5 194L18 176 30 193Q18 149 46 122" fill="url(#ruby)"/>
 <path d="M27 100L54 117 44 133 17 118Z" fill="url(#ruby)" stroke="#ff9a6f"/>`;
 const bowl = 'M67 32C76 109 65 203 163 224Q180 228 197 224C295 203 284 109 293 32Z';
-function cup(sealed) {
+// Enamel inset with a raised </> mark. All lettering is vector artwork so
+// the downloadable result card renders identically without external fonts.
+const codeMark = 'M159 116L137 134L159 152M189 105L171 163M201 116L223 134L201 152';
+function gefeiMedallion() {
+  return `<circle cx="180" cy="138" r="63" fill="url(#copper)"/>
+  <circle cx="180" cy="134" r="62" fill="url(#band)" stroke="url(#bright)" stroke-width="3"/>
+  <circle cx="180" cy="134" r="55" fill="url(#lacquer)" stroke="#784018" stroke-width="2"/>
+  <circle cx="180" cy="134" r="51" fill="none" stroke="url(#bright)" stroke-width="1.5"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="${codeMark}" transform="translate(0 3)" stroke="#110f19" stroke-width="12"/>
+    <path d="${codeMark}" stroke="url(#bright)" stroke-width="10"/>
+    <path d="${codeMark}" transform="translate(0 -2)" stroke="#fff7c3" stroke-width="2"/>
+  </g>${glint(226, 92, 0.78)}${glint(133, 174, 0.46)}`;
+}
+const gefeiPlate = `<g fill="none" stroke="#ffe29a" stroke-width="4.5" stroke-linejoin="round">
+  <title>GEFEI</title>
+  <path d="M140 361A10 10 0 0 0 121 366V372Q121 381 131 381Q140 381 140 375V369H131
+    M166 357H151V381H166M151 369H164 M192 357H177V382M177 369H190
+    M218 357H203V381H218M203 369H216 M227 357H241M234 357V381M227 381H241"/>
+</g>`;
+function cup(type) {
+  const sealed = type === 'sealed';
   return `${handle}<g transform="translate(360) scale(-1 1)">${handle}</g>
  <path d="${bowl}" fill="url(#${sealed ? 'lacquer' : 'metal'})" stroke="#fff0ad" stroke-width="2"/>
  <path d="${bowl}" fill="url(#shade)"/>
@@ -76,7 +97,7 @@ function cup(sealed) {
  <path d="M72 60Q180 72 288 60M74 68Q180 79 286 68" fill="none" stroke="url(#bright)" stroke-width="3"/>
  <path d="M62 28Q180 9 298 28V42Q180 57 62 42Z" stroke="#ffed94" stroke-width="2" fill="url(#metal)"/>
  <ellipse cx="180" cy="28" rx="118" ry="9" stroke="url(#bright)" stroke-width="5" fill="url(#copper)"/>
- ${sealed ? '<path d="M156 130V115A24 24 0 1 1 204 115V130" stroke="#ffdc7d" stroke-width="10" fill="none"/><rect x="142" y="126" width="76" height="52" fill="url(#bright)" rx="8"/><circle cx="180" cy="151" r="9" fill="#412721"/>' : star(180, 130, 47, 0)}
+ ${sealed ? '<path d="M156 130V115A24 24 0 1 1 204 115V130" stroke="#ffdc7d" stroke-width="10" fill="none"/><rect x="142" y="126" width="76" height="52" fill="url(#bright)" rx="8"/><circle cx="180" cy="151" r="9" fill="#412721"/>' : type === 'gefei' ? gefeiMedallion() : star(180, 130, 47, 0)}
  ${glint(101, 34, 1.25)}${glint(256, 167, 0.65)}`;
 }
 function heart() {
@@ -90,8 +111,8 @@ export function trophy(type) {
       ? star(180, 143, 138, -9) + glint(87, 91, 1.45)
       : type === 'heart'
         ? heart()
-        : cup(type === 'sealed');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 430">${defs}${type === 'empty' ? '' : stem + body}${plinth}</svg>`;
+        : cup(type);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 430">${defs}${type === 'empty' ? '' : stem + body}${plinth}${type === 'gefei' ? gefeiPlate : ''}</svg>`;
 }
 export function sky() {
   let seed = 2026;

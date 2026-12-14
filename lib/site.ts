@@ -19,8 +19,8 @@ export const pages = new Map<string, string[]>([
   [
     library,
     [
-      '30 Funny Awards for Friends',
-      'Find 30 awards to give friends, from Best Listener to Group Chat MVP. Browse six categories, copy an award or choose your first prediction.',
+      `${awards.length} Funny Awards for Friends`,
+      `Find ${awards.length} awards to give friends, from Best Listener to Group Chat MVP. Browse award ideas, copy an award or choose your first prediction.`,
     ],
   ],
   [
@@ -166,6 +166,7 @@ export function frame(s: Settings, path: string, body: string, kind: string, pai
     ${path === '/' ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c')}</script>` : ''}
     <link rel="preload" href="/bundle/serif.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/content.css">
+    ${['home', 'm', 'w'].includes(kind) ? '<link rel="stylesheet" href="/invite.css">' : ''}
     <script type="module" src="/bundle/main.js"></script>
   </head><body data-page="${kind}" data-events="${s.events ? '1' : '0'}">
     <header><nav aria-label="Main">

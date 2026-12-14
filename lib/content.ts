@@ -1,4 +1,4 @@
-import { awards } from './awards.ts';
+import { awards, gefeiHero } from './awards.ts';
 import { config } from './config.ts';
 import { esc, icon } from './html.ts';
 
@@ -6,6 +6,11 @@ const { brand, year, free, gold, hour, currency } = config;
 const price = new Intl.NumberFormat(config.lang, { style: 'currency', currency }).format(
   config.price / 100,
 );
+// This hosted test session is independent of the owner's wall-specific checkout.
+const testCheckoutUrl =
+  'https://pancake.waffo.ai/store/my-2026-awards-01xgzc0e/checkout/cs_f552135a-bf96-7fc1-3cd4-844853aacde9?pid=PROD_7JXTwpSgXxwYxz3UQAh8vL&test=true';
+const testCheckout = `href="${esc(testCheckoutUrl)}" target="_blank" rel="noopener noreferrer"`;
+const priceLink = `class="gold-price" ${testCheckout} aria-label="${price} ${currency} once per wall, open Waffo test checkout in a new tab"`;
 const reveal = `December 31, ${year}, at ${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
 const catalog = '/funny-awards-for-friends';
 const create = '<a class="btn primary" href="/#create">Create my trophy wall</a>';
@@ -29,6 +34,7 @@ const sampleNotes: Record<string, string> = {
   Everyday: 'That emergency bag of pretzels saved the road trip. I owe you a lifetime supply.',
   Future: 'When you sell out your first arena, I’ll still have the ticket from that tiny coffee shop.',
   'Year in Review': 'You went to that dance class alone. Six months later, you were up there teaching it.',
+  [gefeiHero.category]: 'By the time I got back from lunch, you’d already shipped the feature I asked for.',
 };
 
 function plans(paid: boolean) {
@@ -40,9 +46,9 @@ function plans(paid: boolean) {
     </div>
     <div>
       <h3>Gold Wall Pass</h3>
-      <p><strong>${paid ? 'Available' : 'Currently unavailable'}</strong> · ${price} ${currency} once per wall</p>
+      <p><strong>${paid ? 'Available' : 'Test checkout only'}</strong> · <a ${priceLink}>${price} ${currency} once per wall</a></p>
       <p>Room for ${gold} trophies total, the Gold Spotlight theme and a celebration effect. Your existing trophies stay on the wall. No subscription.</p>
-      ${paid ? '<a class="text-link" href="/mine">Choose a wall to upgrade</a>' : '<p class="muted">Checkout is closed. You can still create a free wall.</p>'}
+      <a class="text-link" ${testCheckout}>Open Waffo test checkout</a>
     </div>
   </div>`;
 }
@@ -110,7 +116,16 @@ function home(paid: boolean) {
     </section>
     <section class="examples">
       <h2>Awards you could get</h2>
-      <ul class="cards">${examples
+      <ul class="cards">
+        <li class="edition-example">
+          <img src="/bundle/gefei.svg" alt="" width="80" height="96" loading="lazy">
+          <div><span class="edition-badge">${esc(gefeiHero.badge)}</span>
+            <h3><a href="${catalog}#${gefeiHero.id}">${esc(gefeiHero.name)}</a></h3>
+            <p>${esc(gefeiHero.description)}</p>
+          </div>
+          <button type="button" class="btn play" data-sample="${gefeiHero.id}">${icon('play')} Preview trophy</button>
+        </li>
+        ${examples
         .map(
           ([id, example]) =>
             `<li><h3><a href="${catalog}#${id}">${awardNames.get(id)}</a></h3><p>${esc(example)}</p></li>`,
@@ -173,6 +188,7 @@ function library() {
         .map(
           ({ id, name, prompt, occasion, example }) =>
             `<li id="${esc(id)}" data-award="${esc(id)}">
+          ${id === gefeiHero.id ? `<span class="edition-badge">${esc(gefeiHero.badge)}</span>` : ''}
           <h3>${esc(name)}</h3>
           <p>${esc(prompt)}</p>
           <p class="occasion">Give it ${esc(occasion)}.</p>
@@ -225,16 +241,14 @@ function pricing(paid: boolean) {
         <thead><tr><th scope="col">Feature</th><th scope="col">Free wall</th><th scope="col">Gold Wall Pass</th></tr></thead>
         <tbody>
           <tr><th scope="row">Price</th><td><strong>$0</strong></td>
-            <td><strong>${price} ${currency}</strong> <span>once per wall</span></td></tr>
+            <td><a ${priceLink}><strong>${price} ${currency}</strong> <span>once per wall</span></a></td></tr>
           <tr><th scope="row">Capacity</th><td>${free} trophies</td><td>${gold} trophies</td></tr>
           <tr><th scope="row">Theme</th><td>${config.themes.length} themes</td><td>Gold Spotlight</td></tr>
           <tr><th scope="row">Reveal</th><td>Standard animation</td><td>Celebration effect</td></tr>
         </tbody>
       </table>
       <p>Each trophy takes one spot, even if two friends pick the same award. When your wall fills up, you can remove a trophy to free a spot. Gold adds ${gold - free} spots and keeps every trophy.</p>
-      ${paid
-        ? `<a class="text-link" href="/mine">Choose a wall to upgrade ${icon('arrow-right')}</a>`
-        : `<p class="checkout-closed">${icon('lock')} Checkout is closed. Free walls are still available.</p>`}
+      <a class="text-link" ${testCheckout}>Open Waffo test checkout ${icon('arrow-right')}</a>
     </section>
     <section>
       <h2 id="wall-features">${icon('star')} Included with every wall</h2>
@@ -249,7 +263,7 @@ function pricing(paid: boolean) {
     </section>
     <section>
       <h2>${icon('shield-check')} Checkout and refunds</h2>
-      <p>Only the wall owner can upgrade. ${paid ? 'Review the total in My walls before paying through Waffo. ' : ''}A pass covers one wall and stays with it when you <a href="/recover">recover your wall</a> on another device.</p>
+      <p>Test checkout won’t upgrade a wall. ${paid ? 'Only the owner can <a href="/mine">choose a wall to upgrade</a> in My walls. ' : ''}A pass covers one wall and stays with it when you <a href="/recover">recover your wall</a> on another device.</p>
       <p>Gold never reveals anonymous senders or opens trophies early. <a href="/refunds">Refunds and payment help</a></p>
       <a class="btn primary" href="/#create">${icon('arrow-left')} Create my free wall</a>
     </section>
@@ -273,6 +287,10 @@ export function content(path: string, paid: boolean, contact: string, operator: 
         <h2>How do I get back to my wall?</h2>
         <p>Open <a href="/mine">My walls</a> in the same browser. If you switched devices or cleared cookies, <a href="/recover">enter your recovery code</a>. Save that code privately when you create the wall. Anyone who has it can manage the wall.</p>
         <p>The nickname, invitation and public wall code can’t restore access. If you lose the recovery code and no browser still has access, you’ll need a new wall.</p>
+      </section>
+      <section>
+        <h2>How do I share a QR code?</h2>
+        <p>Open your wall and choose Invite friends, then Show QR Code. Let a friend scan your screen or download the PNG. In WeChat you can press and hold the image to save it. It contains only your public invitation link.</p>
       </section>
       <section>
         <h2>How do I give or withdraw an award?</h2>

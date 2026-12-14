@@ -1,5 +1,5 @@
 import { config } from './config.ts';
-import { awards } from './awards.ts';
+import { awards, canonicalAwardId, gefeiHero, previousHeroId } from './awards.ts';
 import {
   WallError,
   digest,
@@ -41,6 +41,16 @@ type Wall = {
 };
 
 const ids = new Set(awards.map((a) => a.id));
+const awardDetail = (id: string) => ({
+  award_id: id,
+  award_type: id === gefeiHero.id ? 'special_edition' : 'standard',
+});
+// Opening several trophies is one transaction. Look up each award's allowed
+// fields in SQL so unknown legacy IDs can never become analytics payloads.
+const detailsById = JSON.stringify({
+  ...Object.fromEntries(awards.map(({ id }) => [id, awardDetail(id)])),
+  [previousHeroId]: awardDetail(gefeiHero.id),
+});
 const validCode = /^[a-zA-Z0-9_-]{16}$/;
 const ok = { ok: true };
 
@@ -113,7 +123,7 @@ async function ownerView(ctx: Context, w: Wall) {
     .bind(w.id)
     .first<{ predictions: string }>();
   if (!privateData) deleted();
-  const predictions: string[] = JSON.parse(privateData.predictions);
+  const predictions = (JSON.parse(privateData.predictions) as string[]).map(canonicalAwardId);
   const { results: rows } = await ctx.db
     .prepare(
       `SELECT id, opened_at,
@@ -133,11 +143,12 @@ async function ownerView(ctx: Context, w: Wall) {
   const totals = new Map<string, number>();
   const trophies = rows.map((row) => {
     if (!row.award_id) return { id: row.id, openedAt: null };
-    totals.set(row.award_id, (totals.get(row.award_id) || 0) + 1);
+    const awardId = canonicalAwardId(row.award_id);
+    totals.set(awardId, (totals.get(awardId) || 0) + 1);
     return {
       id: row.id,
       openedAt: row.opened_at,
-      awardId: row.award_id,
+      awardId,
       note: row.note,
       signature: row.signature,
     };
@@ -309,10 +320,10 @@ async function send(ctx: Context, w: Wall, input: Input) {
     batch.push(
       db
         .prepare(
-          `INSERT INTO ma_events(id,event,wall_id,actor,created_at)
-        SELECT 'sent:'||id,'award_sent',wall_id,?,? FROM ma_trophies WHERE id=?`,
+          `INSERT INTO ma_events(id,event,wall_id,actor,detail,created_at)
+        SELECT 'sent:'||id,'award_sent',wall_id,?,?,? FROM ma_trophies WHERE id=?`,
         )
-        .bind(actor, now, id),
+        .bind(actor, JSON.stringify(awardDetail(awardId)), now, id),
       db
         .prepare(
           `INSERT INTO ma_events(id,event,wall_id,created_at)
@@ -351,8 +362,35 @@ async function send(ctx: Context, w: Wall, input: Input) {
   fail('withdrawn', 'This award was withdrawn. Start a new award to send again.', 409);
 }
 
-const clearTrophy = `UPDATE ma_trophies SET state=?, removed_at=?, note=NULL, signature=NULL,
-  anonymous=1, award_id=NULL, opened_at=NULL WHERE wall_id=? AND state='active'`;
+// Clear the choice in analytics too, even if metrics have since been disabled.
+// Keep the original sent/opened counts without their award metadata.
+async function clearTrophy(ctx: Context, w: Wall, state: 'blocked' | 'withdrawn', key: string) {
+  const { db, now } = ctx;
+  const where = `wall_id=? AND state='active' AND ${state === 'blocked' ? 'id' : 'sender_hash'}=?`;
+  const [, , result] = await db.batch([
+    db
+      .prepare(
+        `DELETE FROM ma_events WHERE wall_id=? AND event='award_selected'
+         AND instr(id, (SELECT 'selected:'||sender_hash||':' FROM ma_trophies WHERE ${where}))=1`,
+      )
+      .bind(w.id, w.id, key),
+    db
+      .prepare(
+        `WITH target AS (SELECT id FROM ma_trophies WHERE ${where})
+         UPDATE ma_events SET detail=NULL WHERE id IN (
+           SELECT 'sent:'||id FROM target UNION ALL SELECT 'opened:'||id FROM target
+         )`,
+      )
+      .bind(w.id, key),
+    db
+      .prepare(
+        `UPDATE ma_trophies SET state=?, removed_at=?, note=NULL, signature=NULL,
+          anonymous=1, award_id=NULL, opened_at=NULL WHERE ${where}`,
+      )
+      .bind(state, now, w.id, key),
+  ]);
+  return result.meta.changes;
+}
 
 async function manage(ctx: Context, w: Wall, action: string, input: Input) {
   const { db, hash, request, now, actor } = ctx;
@@ -401,10 +439,12 @@ async function manage(ctx: Context, w: Wall, action: string, input: Input) {
       batch.push(
         db
           .prepare(
-            `INSERT INTO ma_events(id,event,wall_id,actor,created_at)
-        SELECT 'opened:'||id,'award_opened',wall_id,?,? FROM ma_trophies WHERE ${where}`,
+            `INSERT INTO ma_events(id,event,wall_id,actor,detail,created_at)
+        SELECT 'opened:'||id,'award_opened',wall_id,?,
+          (SELECT value FROM json_each(?) WHERE key=ma_trophies.award_id),?
+        FROM ma_trophies WHERE ${where}`,
           )
-          .bind(actor, now, w.id, +all, id),
+          .bind(actor, detailsById, now, w.id, +all, id),
       );
     }
     batch.push(db.prepare(`UPDATE ma_trophies SET opened_at=? WHERE ${where}`).bind(now, w.id, +all, id));
@@ -427,11 +467,7 @@ async function manage(ctx: Context, w: Wall, action: string, input: Input) {
     return ok;
   }
   if (action === 'remove') {
-    const result = await db
-      .prepare(clearTrophy + ' AND id=?')
-      .bind('blocked', now, w.id, id)
-      .run();
-    if (!result.meta.changes) missing();
+    if (!(await clearTrophy(ctx, w, 'blocked', id))) missing();
     return ok;
   }
   notFound();
@@ -451,19 +487,26 @@ async function recordEvent(ctx: Context, input: Input) {
       .run();
     return ok;
   }
-  const w = await loadWall(ctx, code, event !== 'invite_opened');
+  const w = await loadWall(ctx, code, event !== 'invite_opened' && event !== 'award_selected');
   let id: string = crypto.randomUUID();
   let detail: string | null = null;
   if (event === 'invite_opened') {
     if (w.owner) return ok;
     id = `visit:${w.id}:${actor}`;
+  } else if (event === 'award_selected') {
+    const awardId = input.award_id;
+    if (typeof awardId !== 'string' || !ids.has(awardId)) fail('award', 'Choose an award from the list.');
+    const view = publicView(w, now);
+    if (view.owner || view.sent || view.blocked || view.closed || view.full) return ok;
+    id = `selected:${await senderHash(w.code, hash)}:${awardId}`;
+    detail = JSON.stringify(awardDetail(awardId));
   } else if (
     event === 'invite_action' &&
     typeof action === 'string' &&
-    ['share', 'link', 'text', 'qr'].includes(action)
+    ['share', 'link', 'text', 'qr', 'qr_download'].includes(action)
   ) {
     detail = action;
-  } else if (event === 'result_shared' && (action === 'copy' || action === 'share')) {
+  } else if (event === 'result_shared' && (action === 'copy' || action === 'share' || action === 'card')) {
     const opened = await db
       .prepare("SELECT 1 FROM ma_trophies WHERE wall_id=? AND state='active' AND opened_at IS NOT NULL")
       .bind(w.id)
@@ -521,11 +564,8 @@ async function route(ctx: Context, secret: string) {
   if (scope === 'm') return manage(ctx, wall, action, input);
   if (action === 'send') return send(ctx, wall, input);
   if (action === 'withdraw') {
-    const result = await db
-      .prepare(clearTrophy + ' AND sender_hash=?')
-      .bind('withdrawn', now, wall.id, await senderHash(code, hash))
-      .run();
-    if (!result.meta.changes) fail('not_sent', 'You have no active award on this wall.', 409);
+    if (!(await clearTrophy(ctx, wall, 'withdrawn', await senderHash(code, hash))))
+      fail('not_sent', 'You have no active award on this wall.', 409);
     return ok;
   }
   notFound();

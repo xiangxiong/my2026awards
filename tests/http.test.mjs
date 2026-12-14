@@ -70,6 +70,31 @@ function fixture(t) {
   return { env, sqlite, browser, create, setTime: value => { time = value; } };
 }
 
+test("only a production public frame gets the cookieless PVUV script and network access", async t => {
+  const { env } = fixture(t);
+  const frame = path => serve(new Request(origin + path, { headers: { "Sec-Fetch-Dest": "iframe" } }), env);
+  const page = await serve(new Request(origin + "/pricing"), env);
+  assert.doesNotMatch(page.headers.get("Content-Security-Policy"), /pvuv/);
+  assert.match(await page.text(), /<iframe[^>]+src="\/pricing"/);
+  const response = await frame("/pricing");
+  privateResponse(response);
+  assert.equal(response.headers.has("Set-Cookie"), false);
+  const policy = response.headers.get("Content-Security-Policy");
+  assert.match(policy, /sandbox allow-scripts;/);
+  assert.match(policy, /script-src https:\/\/www\.pvuv\.ai\/f\.js; connect-src https:\/\/in\.pvuv\.ai/);
+  const html = await response.text();
+  assert.match(html, /<script defer src="https:\/\/www\.pvuv\.ai\/f\.js" data-site="fSLXto2M" data-api="https:\/\/in\.pvuv\.ai"/);
+  assert.match(html, /data-cookieless="always"/);
+  assert.doesNotMatch(html, /<iframe|main\.js|<form/);
+  for (const path of ["/mine", "/recover", "/code", "/missing", "/pricing?test=private"]) {
+    const other = await frame(path);
+    assert.doesNotMatch(other.headers.get("Content-Security-Policy"), /pvuv/);
+    assert.doesNotMatch(await other.text(), /pvuv\.ai/);
+  }
+  env.AWARDS_STAGE = "preview";
+  assert.doesNotMatch(await (await frame("/pricing")).text(), /<iframe|pvuv\.ai/);
+});
+
 test("router requires same origin, JSON and custom header, including account recovery and checkout", async t => {
   const { browser, create, sqlite } = fixture(t);
   const owner = browser(), guest = browser();

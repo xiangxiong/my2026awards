@@ -1,4 +1,4 @@
-import { awards } from '../lib/awards.ts';
+import { awards, gefeiHero } from '../lib/awards.ts';
 import { esc, icon } from '../lib/html.ts';
 
 export type Wall = {
@@ -77,8 +77,9 @@ export async function api<T>(path: string, data?: unknown): Promise<T> {
   }
 }
 export function event(name: string, code?: string, action?: string) {
-  if (document.body.dataset.events === '1')
-    void api('/api/event', { event: name, code, action }).catch(() => {});
+  if (document.body.dataset.events !== '1') return;
+  const detail = name === 'award_selected' ? { award_id: action } : { action };
+  void api('/api/event', { event: name, code, ...detail }).catch(() => {});
 }
 let toastTimer: ReturnType<typeof setTimeout>;
 export function toast(message: string) {
@@ -142,8 +143,9 @@ export async function copy(text: string, message: string) {
     return false;
   }
 }
-export const shape = (id: string) =>
-  [
+export function shape(id: string) {
+  if (id === gefeiHero.id) return 'gefei';
+  return [
     'meme-curator',
     'future-star',
     'glow-up',
@@ -170,7 +172,9 @@ export const shape = (id: string) =>
         ].includes(id)
       ? 'heart'
       : 'cup';
+}
 export const art = (type: string) => `<img src="/bundle/${type}.svg" alt="" class="trophy-art">`;
+export const editionBadge = `<span class="edition-badge">${esc(gefeiHero.badge)}</span>`;
 export const codeOfPage = () => location.pathname.split('/')[2];
 export const revealRule = (w: Wall) =>
   w.mode === 'nye'
@@ -190,9 +194,12 @@ export function focusFlow() {
 
 const categoryIcons = ['headphones', 'sparkles', 'message-circle', 'coffee', 'star', 'award'];
 const categories = [...new Set(awards.map((a) => a.category))];
+const featuredFirst = [gefeiHero, ...awards.filter((a) => a.id !== gefeiHero.id)];
+const suggestions = new Set(categories.map((category) => featuredFirst.find((a) => a.category === category)));
+const moreLabel = `View all ${awards.length} awards`;
 export function picker(selected: string[], multiple: boolean, changed: () => void) {
   const root = el('#picker');
-  root.innerHTML = `<div class="between"><button class="text-link" id="more" aria-expanded="false">View all 30 awards ${icon('chevron-down')}</button>
+  root.innerHTML = `<div class="between"><button class="text-link" id="more" aria-expanded="false">${moreLabel} ${icon('chevron-down')}</button>
     <span id="chosen" aria-live="polite"></span></div>
     <div class="filters" hidden>${['All', ...categories].map((c) => `<button data-cat="${c}">${c}</button>`).join('')}</div>
     <div class="choices"></div>`;
@@ -200,15 +207,18 @@ export function picker(selected: string[], multiple: boolean, changed: () => voi
     category = 'All';
   function paint() {
     el('#chosen').textContent = multiple ? `${selected.length} of 3 selected` : 'Choose one';
-    const list = all
-      ? awards.filter((a) => category === 'All' || a.category === category)
-      : awards.filter((a, i) => i % 5 === 0 || selected.includes(a.id));
+    const list = featuredFirst.filter((a) => all
+      ? category === 'All' || a.category === category
+      : suggestions.has(a) || selected.includes(a.id));
     const prev = el('button[data-choice]:focus')?.dataset.choice;
     el('.choices').innerHTML = list
-      .map(
-        (a) => `<button type="button" aria-pressed="${selected.includes(a.id)}" data-choice="${a.id}">
-      ${icon(selected.includes(a.id) ? 'check' : categoryIcons[categories.indexOf(a.category)])}<span>${esc(a.name)}</span></button>`,
-      )
+      .map((a) => {
+        const pressed = selected.includes(a.id);
+        const label = a.id === gefeiHero.id
+          ? `${art('gefei')}<span>${editionBadge}<strong>${esc(a.name)}</strong><small>${esc(gefeiHero.description)}</small></span>${icon(pressed ? 'check' : 'plus')}`
+          : `${icon(pressed ? 'check' : categoryIcons[categories.indexOf(a.category)])}<span>${esc(a.name)}</span>`;
+        return `<button type="button" aria-pressed="${pressed}" data-choice="${a.id}">${label}</button>`;
+      })
       .join('');
     for (const node of root.querySelectorAll<HTMLButtonElement>('[data-choice]')) {
       node.onclick = () => {
@@ -234,7 +244,7 @@ export function picker(selected: string[], multiple: boolean, changed: () => voi
   el('#more').onclick = () => {
     all = !all;
     category = 'All';
-    el('#more').textContent = all ? 'Show suggested awards' : 'View all 30 awards';
+    el('#more').textContent = all ? 'Show suggested awards' : moreLabel;
     el('#more').setAttribute('aria-expanded', String(all));
     el('.filters').hidden = !all;
     paint();

@@ -1,3 +1,4 @@
+import { gefeiHero } from '../lib/awards.ts';
 import { esc, icon } from '../lib/html.ts';
 import {
   api,
@@ -22,13 +23,19 @@ import {
   type Trophy,
 } from './common.ts';
 import { checkout } from './checkout.ts';
+import { gefeiCard } from './award-card.ts';
 import { inviteHeading } from './guest.ts';
 import { reveal } from './reveal.ts';
 
 declare const qrcode: (
   type: number,
   level: string,
-) => { addData: (url: string) => void; make: () => void; createSvgTag: (size: number) => string };
+) => {
+  addData: (url: string) => void;
+  make: () => void;
+  getModuleCount: () => number;
+  isDark: (row: number, column: number) => boolean;
+};
 async function qr(link: string) {
   if (typeof qrcode === 'undefined')
     await new Promise<void>((resolve, reject) => {
@@ -41,14 +48,44 @@ async function qr(link: string) {
   const matrix = qrcode(0, 'M');
   matrix.addData(link);
   matrix.make();
-  return matrix.createSvgTag(6);
+  // Keep a four-module quiet zone and draw at integer coordinates for a sharp PNG.
+  const count = matrix.getModuleCount();
+  const scale = 16,
+    margin = 4;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = (count + 2 * margin) * scale;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw Error('QR code unavailable. Copy your link instead.');
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'black';
+  for (let row = 0; row < count; row++) {
+    for (let col = 0; col < count; col++) {
+      if (matrix.isDark(row, col))
+        ctx.fillRect((col + margin) * scale, (row + margin) * scale, scale, scale);
+    }
+  }
+  return canvas.toDataURL('image/png');
 }
-async function share(text: string, code: string, result = false) {
+function downloadPng(link: HTMLAnchorElement, src: string, hint: HTMLElement, record: () => void) {
+  link.href = src;
+  link.hidden = false;
+  const supported = 'download' in link;
+  hint.hidden = supported && !/MicroMessenger/i.test(navigator.userAgent);
+  link.onclick = (e) => {
+    if (!supported) {
+      e.preventDefault();
+      toast(hint.textContent!);
+      return;
+    }
+    record();
+  };
+}
+async function share(text: string, code: string, result = false, file?: File) {
   if (!navigator.share) return;
   try {
-    if (!result) event('invite_action', code, 'share');
-    await navigator.share({ text });
-    if (result) event('result_shared', code, 'share');
+    await navigator.share(file ? { text, files: [file] } : { text });
+    event(result ? 'result_shared' : 'invite_action', code, 'share');
   } catch (error) {
     if ((error as Error).name !== 'AbortError') toast('Sharing isn’t available here. Use Copy instead.');
   }
@@ -67,40 +104,107 @@ function invite(w: Owner) {
       ${typeof navigator.share === 'function' ? btn('share', 'Share', 'primary', 'share-2') : ''}
       ${btn('copy-link', 'Copy link', 'primary', 'link')}
       ${btn('copy-text', 'Copy invite', 'secondary', 'copy')}
-      ${btn('qr', 'QR code', 'secondary', 'qr-code')}
-    </div><div id="qr-image" aria-label="Invitation QR code"></div>`,
+      ${btn('qr', 'Show QR Code', 'secondary', 'qr-code')}
+    </div>`,
   );
-  on('#copy-link', async () => {
+  const copyLink = async () => {
     if (await copy(link, 'Link copied')) event('invite_action', w.code, 'link');
-  });
+  };
+  on('#copy-link', copyLink);
   on('#copy-text', async () => {
     if (await copy(text, 'Invite copied')) event('invite_action', w.code, 'text');
   });
   on('#share', () => share(text, w.code));
   on('#qr', async () => {
+    modal(
+      w.name,
+      `<div class="qr-poster">
+        <h3>What award would you give me?</h3>
+        <p>Scan to give me an award.</p>
+        <div id="qr-image" role="status">Creating QR code…</div>
+        <p class="small">No signup required · Anonymous awards available</p>
+        <div class="actions">
+          <a hidden class="btn primary" download="my-2026-awards.png" id="download-qr">${icon('download')} Download QR Code</a>
+          ${btn('copy-link', 'Copy Link', 'secondary', 'link')}
+        </div>
+        <p hidden class="small" id="qr-save">Press and hold the QR code to save it to your phone.</p>
+      </div>`,
+    );
+    el('.modal-head').classList.add('qr-head');
+    el('#dialog-title').insertAdjacentHTML('afterbegin', icon('trophy') + ' ');
+    el('#close').focus({ preventScroll: true });
+    on('#copy-link', copyLink);
     const box = el('#qr-image');
-    const svg = await qr(link);
-    if (!box.isConnected) return;
-    box.innerHTML = svg;
-    box.scrollIntoView({ block: 'nearest' });
+    const image = new Image();
+    image.alt = 'Invitation QR code';
+    try {
+      image.src = await qr(link);
+    } catch {
+      box.textContent = 'QR code unavailable. Copy your link instead.';
+      return;
+    }
+    if (!box.isConnected || !dialog.open) return;
+    box.replaceChildren(image);
+    downloadPng(el('#download-qr'), image.src, el('#qr-save'), () =>
+      event('invite_action', w.code, 'qr_download'),
+    );
     event('invite_action', w.code, 'qr');
   });
 }
-function shareResults(w: Owner) {
+function summary(w: Owner) {
   const top = w.results.filter((r) => r.count === w.results[0].count).map((r) => award(r.awardId).name);
-  const text =
+  return (
     (w.matches === null ? '' : `I guessed ${w.matches} out of 3! `) +
     (top.length === 1
       ? `My friends voted me ${top[0]}.`
       : `My friends gave me a tie for first: ${new Intl.ListFormat('en').format(top)}.`) +
     ' What would yours say? ' +
     location.origin +
-    '/';
+    '/'
+  );
+}
+async function showCard(name: string, code: string) {
+  const box = el('#card-preview');
+  try {
+    const src = await gefeiCard(name);
+    if (!box.isConnected || !dialog.open) return;
+    const image = new Image();
+    image.id = 'award-card';
+    image.alt = `${gefeiHero.name} · ${name} · myawardwall.com`;
+    image.src = src;
+    box.replaceChildren(image);
+    downloadPng(el('#download-card'), src, el('#card-save'), () => event('result_shared', code, 'card'));
+    if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+      const bytes = Uint8Array.from(atob(src.split(',')[1]), (c) => c.charCodeAt(0));
+      const file = new File([bytes], 'gefei-hackathon-hero.png', { type: 'image/png' });
+      if (navigator.canShare({ files: [file], text: gefeiHero.shareText })) {
+        el('#share-card').hidden = false;
+        on('#share-card', () => share(gefeiHero.shareText, code, true, file));
+      }
+    }
+  } catch {
+    if (!box.querySelector('img')) box.textContent = 'Card unavailable. You can still share the text below.';
+  }
+}
+function shareResults(w: Owner, special = w.results.some((r) => r.awardId === gefeiHero.id)) {
+  const text = special ? gefeiHero.shareText : summary(w);
   modal(
     'Share my results',
-    `<p>Review your summary. Notes and names stay private.</p><p class="share-text">${esc(text)}</p>
-    <div class="actions">${btn('copy-summary', 'Copy results', 'primary', 'copy')}${typeof navigator.share === 'function' ? btn('share-summary', 'Share', 'secondary', 'share-2') : ''}</div>`,
+    `${special ? `<div class="card-share center stack">
+      <div id="card-preview" role="status">Creating your card…</div>
+      <p class="small">Your card shows your nickname. Notes and sender names stay private.</p>
+      <div class="actions">
+        <a hidden class="btn primary" download="gefei-hackathon-hero.png" id="download-card">${icon('download')} Download card</a>
+        <button hidden class="btn secondary" id="share-card">${icon('share-2')} Share card</button>
+      </div>
+      <p hidden class="small" id="card-save">Press and hold the card to save it to your phone.</p>
+    </div>` : '<p>Review your summary. Notes and names stay private.</p>'}
+    <p class="share-text">${esc(text)}</p>
+    <div class="actions">${btn('copy-summary', 'Copy results', special ? 'secondary' : 'primary', 'copy')}${typeof navigator.share === 'function' ? btn('share-summary', special ? 'Share text' : 'Share', 'secondary', 'share-2') : ''}</div>
+    ${w.results.some((r) => r.awardId === gefeiHero.id) ? btn('toggle-summary', special ? 'Show full summary' : 'Show Gefei award card', 'text-link') : ''}`,
   );
+  if (special) void showCard(w.name, w.code);
+  on('#toggle-summary', () => shareResults(w, !special));
   on('#copy-summary', async () => {
     if (await copy(text, 'Results copied')) event('result_shared', w.code, 'copy');
   });
@@ -219,13 +323,17 @@ export async function owner(recoveryCode?: string) {
         },
       ),
     );
-    function view(t: Trophy, animate: boolean) {
+    function view(t: Trophy, animate: boolean, opened: Owner) {
+      const card = t.awardId === gefeiHero.id
+        ? btn('preview-card', 'Preview award card', 'primary', 'share-2')
+        : '';
       reveal(
         t,
         false,
-        `<div class="actions">${btn('report', 'Report', 'text-link', 'flag')}${btn('remove', 'Remove', 'text-link', 'trash-2')}</div>`,
+        `${card}<div class="actions">${btn('report', 'Report', 'text-link', 'flag')}${btn('remove', 'Remove', 'text-link', 'trash-2')}</div>`,
         animate,
       );
+      on('#preview-card', () => shareResults(opened));
       on('#report', async () => {
         await api(url + '/report', { id: t.id });
         toast('Report received');
@@ -246,7 +354,7 @@ export async function owner(recoveryCode?: string) {
       const next = await api<Owner>(url + '/open', t ? { id: t.id } : { all: true });
       render(next);
       const first = next.trophies.find((item) => item.id === (t || remaining[0]).id);
-      if (first?.awardId) view(first, !t?.openedAt);
+      if (first?.awardId) view(first, !t?.openedAt, next);
     }
     for (const b of app.querySelectorAll<HTMLButtonElement>('[data-open]')) {
       b.onclick = () =>

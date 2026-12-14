@@ -162,6 +162,7 @@ export function creator() {
           robots.name = 'robots';
           robots.content = 'noindex, nofollow';
           document.head.appendChild(robots);
+          document.getElementById('analytics')?.remove();
           history.pushState({}, '', '/m/' + result.code);
           document.body.dataset.page = 'm';
           document.title = 'My trophy wall | ' + config.brand;

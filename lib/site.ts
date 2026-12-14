@@ -114,6 +114,14 @@ export function home() {
   </div>`;
 }
 
+// The home document later becomes the private owner view without a reload.
+// Give the tracker its own document at the public path, without the query or fragment.
+export const analyticsDocument = `<!doctype html><html lang="en"><head>
+  <meta charset="utf-8"><title>Page statistics</title>
+  <script defer src="https://www.pvuv.ai/f.js" data-site="fSLXto2M" data-api="https://in.pvuv.ai"
+    data-cookieless="always" data-sensors="off"></script>
+</head><body></body></html>`;
+
 export function frame(s: Settings, path: string, body: string, kind: string, paid: boolean, query = '') {
   const meta = pages.get(path);
   const title = meta
@@ -159,7 +167,6 @@ export function frame(s: Settings, path: string, body: string, kind: string, pai
     <link rel="preload" href="/bundle/serif.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/content.css">
     <script type="module" src="/bundle/main.js"></script>
-    <script defer src="https://www.pvuv.ai/f.js" data-site="fSLXto2M" data-api="https://in.pvuv.ai"></script>
   </head><body data-page="${kind}" data-events="${s.events ? '1' : '0'}">
     <header><nav aria-label="Main">
     <a href="/" class="brand"><img src="/favicon.svg" width="31" height="31" alt="">My ${year} Awards</a>
@@ -186,5 +193,6 @@ export function frame(s: Settings, path: string, body: string, kind: string, pai
       .join('')}</nav></footer>
     <dialog aria-labelledby="dialog-title" id="dialog"></dialog>
     <div role="status" aria-live="polite" id="toast"></div>
+    ${meta && s.published ? `<iframe hidden id="analytics" title="Page statistics" sandbox="allow-scripts" referrerpolicy="no-referrer" src="${esc(path)}"></iframe>` : ''}
   </body></html>`;
 }

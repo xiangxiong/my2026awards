@@ -45,7 +45,7 @@ npm run test:e2e
 ## 独立发布步骤
 
 1. 参考 [.dev.vars.example](.dev.vars.example)。新建独立的预览及生产 Worker 和 D1，分别注入 `DB`。构建时用 `AWARDS_D1_ID` 覆盖默认绑定的新数据库 ID（默认值即本项目 D1，本地预览使用 .wrangler/state 本地库）。保留 Sites 构建产物约定，不复制旧项目 ID。使用 Sites 时将本目录关联到新的项目，以平台绑定为准。
-2. 运行时设置 `AWARDS_STAGE`（local、preview、production）、`AWARDS_ORIGIN`（该环境唯一 HTTPS 源，无路径）、`AWARDS_CONTACT`（邮箱或 HTTPS 帮助地址）、`AWARDS_OPERATOR`（真实运营主体）。仅 production 和有效 HTTPS 源同时存在才开放公开索引。`AWARDS_EVENTS` 默认关闭，设为 1 后使用当前 D1 汇总，测试和生产必须分库。无第三方追踪、原始来源 URL 采集或会话回放。部署时关闭包含私密路径、查询参数和正文的访问日志。
+2. 运行时设置 `AWARDS_STAGE`（local、preview、production）、`AWARDS_ORIGIN`（该环境唯一 HTTPS 源，无路径）、`AWARDS_CONTACT`（邮箱或 HTTPS 帮助地址）、`AWARDS_OPERATOR`（真实运营主体）。仅 production 和有效 HTTPS 源同时存在才开放公开索引。`AWARDS_EVENTS` 默认关闭，设为 1 后使用当前 D1 汇总，测试和生产必须分库。PVUV 仅在生产环境的公开页面通过沙箱 iframe 统计访问，使用无 Cookie 模式，不传查询参数、片段和来源网址。代理需保留 `Sec-Fetch-Dest`。部署时关闭包含私密路径、查询参数和正文的访问日志。
 3. 新构建执行两份迁移后，发布 dist/server 对应 Worker 及 dist/client 静态资源，确保生产绑定和机密由托管平台注入。不要把占位配置直接推到线上。若由 Sites 自动迁移，核对迁移流水，避免重复应用。新域名和旧域名独立。配置 HTTPS、唯一主机名、禁缓存私人页面与 API，并检查返回的 Set-Cookie、Referrer-Policy 和 X-Robots-Tag。
 4. 先跑免费双人路径和删除、恢复。确认运营主体、客服、举报处置、留存及退款说明。再按 [支付清单](docs/payment.md) 在专用沙箱核对独立商户、商品、金额、查单和回调。`AWARDS_CHECKOUT` 默认 off。签名通知路径为 `/api/pay/webhook`，回跳路径为 `/api/pay/return`。未获批前保持关闭。
 5. 用普通客户端和搜索客户端检查正式 HTML、canonical、OG、JSON-LD、robots.txt、sitemap.xml、静态资源及 CDN 防护。只公开 8 个实际页面。遵照 [Google 的 noindex 说明](https://developers.google.com/search/docs/crawling-indexing/block-indexing)，允许爬虫读取邀请页排除指令。访问控制始终由服务端执行。核对 [OpenAI](https://developers.openai.com/api/docs/bots) 和 [Claude](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler) 的搜索与用户访问标识，不以 UA 放宽权限。

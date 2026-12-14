@@ -1,3 +1,7 @@
+export type Scene = 'friendship' | 'hackathon';
+export const scenePath = (scene: Scene) => scene === 'hackathon' ? '/hackathon-awards' : '/';
+
+// Keep the original library and its preselection links exclusive to friendship walls.
 export const awards = [
   {
     id: 'best-listener',
@@ -240,3 +244,58 @@ export const awards = [
     example: 'You drove two hours to sit with me in that waiting room. That made my year.',
   },
 ];
+
+export const hackathonAwards = [
+  {
+    id: 'hackathon-hero',
+    emoji: '🏆',
+    name: 'Hackathon Hero',
+    description: 'For the builder who made this hackathon unforgettable.',
+    prompt: 'What did they do that you’ll remember?',
+    example: 'You fixed our demo and still made it back in time to present your own.',
+  },
+  {
+    id: 'ship-it',
+    emoji: '🚀',
+    name: 'Ship It Award',
+    description: 'For turning an idea into a live product before the deadline.',
+    prompt: 'What did they get live just in time?',
+    example: 'With two minutes left, you sent the link. I tried it on my phone and it worked!',
+  },
+  {
+    id: 'creative-genius',
+    emoji: '💡',
+    name: 'Creative Genius',
+    description: "For an idea that made everyone say “Why didn't I think of that?”",
+    prompt: 'What surprised you about the idea?',
+    example: 'Turning the lunch queue into a multiplayer game was brilliant.',
+  },
+  {
+    id: 'future-millionaire',
+    emoji: '💰',
+    name: 'Future Millionaire',
+    description: 'For building something people might actually pay for.',
+    prompt: 'What would make you their first customer?',
+    example: 'I’d pay to turn a photo of my fridge into a shopping list every week.',
+  },
+  {
+    id: 'vibe-coding-master',
+    emoji: '🤖',
+    name: 'Vibe Coding Master',
+    description: 'For turning AI prompts into a working product.',
+    prompt: 'What did they get AI to build?',
+    example: 'I watched you turn a sketch and three prompts into a playable game.',
+  },
+  {
+    id: 'midnight-builder',
+    emoji: '🌙',
+    name: 'Midnight Builder',
+    description: 'For shipping while everyone else was sleeping.',
+    prompt: 'What was working by morning?',
+    example: 'When I went to bed we had a landing page. I woke up to our first signup.',
+  },
+];
+
+export function awardsFor(scene: Scene) {
+  return scene === 'hackathon' ? hackathonAwards : awards;
+}

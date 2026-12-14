@@ -1,7 +1,7 @@
 import { settings } from './config.ts';
 import { content } from './content.ts';
 import { esc } from './html.ts';
-import { pages, indexable, home, frame, discovery } from './site.ts';
+import { pages, indexable, home, frame, discovery, analyticsDocument } from './site.ts';
 import { session, handleWalls } from './walls.ts';
 import { handlePayments, paymentsEnabled } from './payments.ts';
 
@@ -53,7 +53,7 @@ export async function serve(request: Request, env: Cloudflare.Env) {
       ...privateHeaders,
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Security-Policy':
-        "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; style-src 'self'; script-src 'self' https://www.pvuv.ai; img-src 'self' data: https://in.pvuv.ai; connect-src 'self' https://in.pvuv.ai",
+        "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:",
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     });
     let status = 200,
@@ -61,6 +61,17 @@ export async function serve(request: Request, env: Cloudflare.Env) {
       body = '';
     const paid = paymentsEnabled(env) && s.published;
     if (pages.has(path)) {
+      if (s.published && !url.search) {
+        headers.set('Vary', 'Sec-Fetch-Dest');
+        if (request.headers.get('Sec-Fetch-Dest') === 'iframe') {
+          // Only the isolated frame can contact PVUV. It doesn't need an awards session.
+          headers.set(
+            'Content-Security-Policy',
+            "default-src 'none'; sandbox allow-scripts; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; script-src https://www.pvuv.ai/f.js; connect-src https://in.pvuv.ai",
+          );
+          return new Response(request.method === 'HEAD' ? null : analyticsDocument, { headers });
+        }
+      }
       if (s.published && indexable.has(path) && !url.search) headers.delete('X-Robots-Tag');
       if (path === '/') {
         kind = 'home';

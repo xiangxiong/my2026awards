@@ -26,6 +26,8 @@ const icons = [
   'x',
   'copy',
   'qr-code',
+  'download',
+  'rocket',
   'share-2',
   'check',
   'heart',

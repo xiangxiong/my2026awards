@@ -61,6 +61,11 @@ export default defineConfig(async ({ command }) => {
         inspectorPort: false,
         config: {
           ...localBindingConfig,
+          // Deployed builds must carry the production identity; local preview
+          // overrides AWARDS_STAGE so it stays unpublished and noindex.
+          ...(command === "build"
+            ? { vars: { AWARDS_STAGE: "production", AWARDS_ORIGIN: "https://myawardwall.com" } }
+            : {}),
           ...(command === "serve"
             ? {
                 services: [

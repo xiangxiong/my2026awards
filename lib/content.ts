@@ -217,7 +217,7 @@ function pricing(paid: boolean) {
     <div class="pricing-intro">
       <p class="eyebrow">Pricing</p>
       <h1>Start free. <em>No subscriptions.</em></h1>
-      <p>Create your ${year} trophy wall for free. Only the wall owner can buy a Gold Wall Pass, and friends always give awards for free.</p>
+      <p>Collect up to ${free} trophies for free on your ${year} wall. Need more room? Gold gives you space for ${gold}. Friends never pay to give an award.</p>
     </div>
     <section>
       <h2 id="wall-plans">${icon('trophy')} Compare walls</h2>
@@ -231,15 +231,17 @@ function pricing(paid: boolean) {
           <tr><th scope="row">Reveal</th><td>Standard animation</td><td>Celebration effect</td></tr>
         </tbody>
       </table>
-      <p>Each award takes one spot, even if two friends choose the same one. Upgrading keeps all your trophies and adds ${gold - free} more spots.</p>
-      ${paid ? `<a class="text-link" href="/mine">Choose a wall to upgrade ${icon('arrow-right')}</a>` : ''}
+      <p>Each trophy takes one spot, even if two friends pick the same award. When your wall fills up, you can remove a trophy to free a spot. Gold adds ${gold - free} spots and keeps every trophy.</p>
+      ${paid
+        ? `<a class="text-link" href="/mine">Choose a wall to upgrade ${icon('arrow-right')}</a>`
+        : `<p class="checkout-closed">${icon('lock')} Checkout is closed. Free walls are still available.</p>`}
     </section>
     <section>
       <h2 id="wall-features">${icon('star')} Included with every wall</h2>
       <table aria-labelledby="wall-features">
         <tbody>
-          <tr><th scope="row">Awards</th><td>Friends can pick from <a href="${catalog}">all ${awards.length} awards</a> and leave a private note, signed or anonymous.</td></tr>
-          <tr><th scope="row">Predictions</th><td>Guess three awards before sharing your link, or skip the guesses.</td></tr>
+          <tr><th scope="row">Awards</th><td>Friends can pick from <a href="${catalog}">all ${awards.length} awards</a> and sign a note or stay anonymous.</td></tr>
+          <tr><th scope="row">Predictions</th><td>Make three private guesses before sharing your link, or skip this step.</td></tr>
           <tr><th scope="row">Opening time</th><td>Open trophies as they arrive or save them for New Year’s Eve.</td></tr>
           <tr><th scope="row">Results</th><td>Read every note, check your predictions and share a summary.</td></tr>
         </tbody>
@@ -247,10 +249,7 @@ function pricing(paid: boolean) {
     </section>
     <section>
       <h2>${icon('shield-check')} Checkout and refunds</h2>
-      <p>${paid
-        ? 'Choose a wall in My walls and review the total before paying through Waffo. You pay once for that wall.'
-        : 'Checkout is closed. You can still make a free wall and invite friends.'}
-        Your pass stays with your wall when you <a href="/recover">recover it</a> on another device.</p>
+      <p>Only the wall owner can upgrade. ${paid ? 'Review the total in My walls before paying through Waffo. ' : ''}A pass covers one wall and stays with it when you <a href="/recover">recover your wall</a> on another device.</p>
       <p>Gold never reveals anonymous senders or opens trophies early. <a href="/refunds">Refunds and payment help</a></p>
       <a class="btn primary" href="/#create">${icon('arrow-left')} Create my free wall</a>
     </section>

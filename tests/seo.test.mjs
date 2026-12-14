@@ -181,6 +181,21 @@ test('the offer graph only lists available products and agrees with visible pric
   }
 });
 
+test('pricing compares the configured walls and only links to upgrades when checkout is open', () => {
+  for (const paid of [false, true]) {
+    const html = content('/pricing', paid, '', '');
+    const table = html.match(/<table aria-labelledby="wall-plans"[^>]*>(.*?)<\/table>/s)?.[1];
+    assert.ok(table);
+    assert.match(text(table), /Free wall.*Gold Wall Pass/);
+    assert.ok(table.includes(`<td>${config.free} trophies</td><td>${config.gold} trophies</td>`));
+    assert.match(text(table), /Gold Spotlight.*Celebration effect/);
+    assert.ok(html.includes(`all ${awards.length} awards`));
+    assert.equal(html.includes('href="/mine"'), paid);
+    assert.equal(html.includes('Waffo'), paid);
+    for (const link of ['/#create', '/recover', '/refunds']) assert.ok(html.includes(`href="${link}"`));
+  }
+});
+
 test('all award IDs, prompts, example notes and preselection links are available in HTML', () => {
   const html = render(library);
   assert.equal(awards.length, 30);

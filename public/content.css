@@ -245,13 +245,13 @@
 }
 .pricing-intro {
   position: relative;
-  padding: 48px 22% 30px 0;
+  padding: 44px 27% 28px 0;
 }
 .pricing-intro::after {
   content: "";
   position: absolute;
-  inset: 10% -5% 0 auto;
-  width: 32%;
+  inset: 8% -3% 0 auto;
+  width: 29%;
   background:
     url("/bundle/cup.svg") center / auto 80% no-repeat,
     url("/bundle/sky.svg") center / contain no-repeat,
@@ -270,7 +270,7 @@
   background: linear-gradient(90deg, var(--gold), transparent);
 }
 .pricing h1 {
-  font-size: clamp(2rem, 5.4vw, 2.85rem);
+  font-size: clamp(2rem, 5.2vw, 2.85rem);
   margin-bottom: 14px;
 }
 .pricing h1 em { color: var(--gold); }
@@ -301,6 +301,7 @@
 .pricing :is(th, td) {
   padding: 13px 8px;
   border-bottom: 1px solid var(--line);
+  overflow-wrap: normal;
 }
 .pricing th {
   color: var(--white);
@@ -313,6 +314,8 @@
 .pricing .wall-plans strong { font-size: 1.08em; color: var(--white); }
 .pricing .wall-plans span { font-size: .9em; color: var(--muted); }
 .pricing section p { margin-top: 14px; }
+.pricing .checkout-closed { display: flex; gap: 8px; font-size: .92em; }
+.pricing .checkout-closed .icon { margin-top: .28em; }
 .pricing section > .text-link { margin: 4px 0 -10px; gap: 8px; }
 .pricing .btn { margin: 20px 0 5px; }
 .pricing .btn .icon { color: inherit; width: 1.15em; height: 1.15em; }

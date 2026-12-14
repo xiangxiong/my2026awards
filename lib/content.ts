@@ -143,7 +143,7 @@ function home(paid: boolean) {
         <li class="edition-example">
           <img src="/bundle/gefei.svg" alt="" width="80" height="96" loading="lazy">
           <div><span class="edition-badge">${esc(gefeiHero.badge)}</span>
-            <h3><a href="${catalog}#${gefeiHero.id}">${esc(gefeiHero.name)} award idea</a></h3>
+            <h3><a href="${catalog}#${gefeiHero.id}">${esc(gefeiHero.name)}</a> award idea</h3>
             <p>${esc(gefeiHero.description)}</p>
           </div>
           <button type="button" class="btn play" data-sample="${gefeiHero.id}">${icon('play')} Preview trophy</button>
@@ -151,7 +151,7 @@ function home(paid: boolean) {
         ${examples
         .map(
           ([id, example]) =>
-            `<li><h3><a href="${catalog}#${id}">${awardNames.get(id)} award idea</a></h3><p>${esc(example)}</p></li>`,
+            `<li><h3><a href="${catalog}#${id}">${awardNames.get(id)}</a> award idea</h3><p>${esc(example)}</p></li>`,
         )
         .join('')}</ul>
       <a class="btn secondary" href="${catalog}">Browse all ${awards.length} funny awards for friends</a>

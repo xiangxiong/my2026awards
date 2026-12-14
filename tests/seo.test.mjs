@@ -223,6 +223,19 @@ test('help, policies and payment support disclose the free limits and recovery r
   assert.doesNotMatch(contact, /<script>/);
 });
 
+test('terms disclose liability limits and consequences of violations with checkout on or off', () => {
+  for (const paid of [false, true]) {
+    const terms = text(content('/terms', paid, '', ''));
+    assert.match(terms, /Disclaimer and limitation of liability.*as is.*uninterrupted or error-free/i);
+    assert.match(terms, /direct, reasonably foreseeable losses.*indirect and consequential losses/i);
+    assert.match(terms, /total liability.*greater of US\$4\.99 or.*amount you paid.*12 months/i);
+    assert.match(terms, /for free, the limit is US\$4\.99/);
+    assert.match(terms, /do not affect your refund rights or statutory consumer rights/i);
+    assert.match(terms, /Term and termination.*violate these terms.*remove offending trophies, notes/i);
+    assert.match(terms, /restrict you from sending further awards.*suspend or permanently close your trophy wall/i);
+  }
+});
+
 test('private and invitation metadata omit the wall code, nickname, notes, predictions and commerce', () => {
   const code = 'secretPublicCode';
   for (const path of ['/mine', '/recover', '/checkout', '/order', '/result', '/w/' + code, '/m/' + code]) {

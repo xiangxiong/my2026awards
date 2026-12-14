@@ -333,6 +333,19 @@ export function content(path: string, paid: boolean, contact: string, operator: 
       <section>
         <h2>Upgrades</h2>
         <p>${paid ? 'The optional Gold Wall Pass applies to a single wall.' : 'New paid upgrades are currently unavailable.'} See <a href="/pricing">pricing</a> and <a href="/refunds">refunds</a> for details. Deleting a wall does not request a refund.</p>
+      </section>
+      <section>
+        <h2>Disclaimer and limitation of liability</h2>
+        <p>We provide ${brand} “as is” and “as available.” We don’t guarantee that the service will be uninterrupted or error-free.</p>
+        <p>Where the law allows, we are responsible only for direct, reasonably foreseeable losses caused by our breach of these terms or our negligence. We exclude indirect and consequential losses.</p>
+        <p>Our total liability is limited to the greater of US$4.99 or the total amount you paid for the service in the 12 months before the event that led to your claim. If you used the service for free, the limit is US$4.99.</p>
+        <p>These limits do not affect your refund rights or statutory consumer rights. They do not apply to fraud, death or personal injury caused by our negligence, or any other liability that the law does not allow us to limit.</p>
+      </section>
+      <section>
+        <h2>Term and termination</h2>
+        <p>These terms apply while you use ${brand}. You can stop at any time. If you own a wall, you can <a href="/help">delete it and its contents</a> from My walls.</p>
+        <p>If you violate these terms, we may remove offending trophies, notes or other content and restrict you from sending further awards. For serious or repeated violations, we may suspend or permanently close your trophy wall.</p>
+        <p>Wall owners can also remove a trophy themselves. This erases the note and signature and prevents the same browser session from sending another award to that wall.</p>
       </section>`,
       );
     case '/refunds':

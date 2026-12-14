@@ -96,7 +96,8 @@ test('public initial HTML has unique metadata, a canonical URL, one heading and 
     assert.equal(metadata(html, 'og:url'), origin + path);
     titles.add(title);
     descriptions.add(description);
-    assert.doesNotMatch(html, /<script[^>]+src="(?:https?:)?\/\//i);
+    const externalScripts = [...html.matchAll(/<script[^>]+src="((?:https?:)?\/\/[^"]+)"/gi)].map(m => m[1]);
+    assert.deepEqual(externalScripts, ['https://www.pvuv.ai/f.js'], path);
 
     for (const [anchor] of html.matchAll(/<a\b[^>]*>/gi)) {
       const href = anchor.match(/href="([^"]+)"/)?.[1];

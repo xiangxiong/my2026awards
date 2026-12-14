@@ -53,7 +53,7 @@ export async function serve(request: Request, env: Cloudflare.Env) {
       ...privateHeaders,
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Security-Policy':
-        "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:",
+        "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; style-src 'self'; script-src 'self' https://www.pvuv.ai; img-src 'self' data: https://in.pvuv.ai; connect-src 'self' https://in.pvuv.ai",
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     });
     let status = 200,

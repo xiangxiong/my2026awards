@@ -156,6 +156,7 @@ export function frame(s: Settings, path: string, body: string, kind: string, pai
     <link rel="preload" href="/bundle/serif.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/content.css">
     <script type="module" src="/bundle/main.js"></script>
+    <script defer src="https://www.pvuv.ai/f.js" data-site="fSLXto2M" data-api="https://in.pvuv.ai"></script>
   </head><body data-page="${kind}" data-events="${s.events ? '1' : '0'}">
     <header><nav aria-label="Main">
     <a href="/" class="brand"><img src="/favicon.svg" width="31" height="31" alt="">My ${year} Awards</a>

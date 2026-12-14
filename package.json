@@ -16,6 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "node tests/two-browsers.mjs",
     "db:local": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 migrations apply DB --local --config dist/server/wrangler.json --persist-to .wrangler/state",
+    "db:remote:list": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 migrations list DB --remote --config dist/server/wrangler.json",
+    "db:remote": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 migrations apply DB --remote --config dist/server/wrangler.json",
     "assets": "node scripts/assets.mjs",
     "prebuild": "npm run assets",
     "predev": "npm run assets",

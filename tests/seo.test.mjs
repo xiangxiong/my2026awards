@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { awards } from '../lib/awards.ts';
+import { config, settings } from '../lib/config.ts';
+import { content } from '../lib/content.ts';
+import { discovery, frame, home, pages } from '../lib/site.ts';
+
+const library = '/funny-awards-for-friends';
+const publicPaths = ['/', library, '/pricing', '/help', '/privacy', '/terms', '/refunds', '/contact'];
+const request = new URL('http://127.0.0.1:5178/?award=best-listener&utm_campaign=not-canonical');
+const local = settings({}, request);
+// Reserved test origin exercises deployment behavior without any network or credentials.
+const origin = 'https://awards.example.test';
+const live = settings({ AWARDS_STAGE: 'production', AWARDS_ORIGIN: origin + '/' },
+  new URL(origin + request.pathname + request.search));
+
+function render(path, site = live, paid = false) {
+  const body = (path === '/' ? home() : '') + content(path, paid, site.contact, site.operator);
+  return frame(site, path, body, path === '/' ? 'home' : 'content', paid);
+}
+
+function text(html) {
+  return html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function metadata(html, key) {
+  const tags = [...html.matchAll(/<meta\s+[^>]+>/gi)].map(match => match[0]);
+  const tag = tags.filter(item => item.includes(`name="${key}"`) || item.includes(`property="${key}"`));
+  assert.equal(tag.length, 1, `Expected one ${key} tag`);
+  const value = tag[0].match(/content="([^"]+)"/)?.[1];
+  assert.ok(value?.trim(), `Missing ${key} value`);
+  return value;
+}
+
+test('only the eight published public pages appear in the sitemap', async () => {
+  assert.deepEqual(new Set(pages.keys()), new Set(publicPaths));
+  assert.equal(live.published, true);
+  assert.equal(live.origin, origin);
+  const response = discovery('/sitemap.xml', live);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /xml/);
+  const xml = await response.text();
+  assert.match(xml, /<urlset[^>]+sitemaps.org\/schemas\/sitemap\/0.9/);
+  const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+  assert.deepEqual(urls.sort(), publicPaths.map(path => origin + path).sort());
+});
+
+test('public resources and invitations stay crawlable so robots can read page directives', async () => {
+  const response = discovery('/robots.txt', live);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/plain/);
+  const rules = await response.text();
+  assert.ok(rules.includes(`Sitemap: ${origin}/sitemap.xml`));
+  // These agents currently inherit the wildcard group, without an identity bypass.
+  assert.match(rules, /^User-agent:\s*\*\s*\nAllow:\s*\/\s*$/im);
+  assert.doesNotMatch(rules, /^User-agent:\s*(Googlebot|OAI-SearchBot|Claude-SearchBot|ChatGPT-User|Claude-User)\s*$/im);
+  const wildcard = rules.split(/^User-agent:\s*\*\s*$/im)[1].split(/^User-agent:/im)[0];
+  assert.doesNotMatch(wildcard, /^Disallow:\s*\//im);
+});
+
+test('nonproduction, missing or invalid origins cannot advertise indexable pages', async () => {
+  const previews = [
+    local,
+    settings({ AWARDS_STAGE: 'preview', AWARDS_ORIGIN: origin }, request),
+    ...['', 'bad origin', 'http://awards.example.test', origin + '/other'].map(value =>
+      settings({ AWARDS_STAGE: 'production', AWARDS_ORIGIN: value }, request)),
+  ];
+  for (const site of previews) {
+    assert.equal(site.published, false);
+    assert.equal(site.origin, request.origin);
+    assert.doesNotMatch(await discovery('/robots.txt', site).text(), /Sitemap:/i);
+    assert.doesNotMatch(await discovery('/sitemap.xml', site).text(), /<loc>/i);
+    for (const path of publicPaths) {
+      const html = render(path, site);
+      assert.equal(metadata(html, 'robots'), 'noindex, nofollow');
+      assert.ok(html.includes(`rel="canonical" href="${site.origin + path}"`));
+    }
+  }
+});
+
+test('public initial HTML has unique metadata, a canonical URL, one heading and valid links', () => {
+  const titles = new Set();
+  const descriptions = new Set();
+  const bodies = new Map(publicPaths.map(path => [path, render(path)]));
+  for (const [path, html] of bodies) {
+    assert.match(html, /<html lang="en-US">/);
+    assert.equal(html.match(/<h1\b/g)?.length, 1, path);
+    assert.doesNotMatch(html, /noindex|localhost|127\.0\.0\.1|not-canonical|\badvent\b|adventwithfriends|christmas|snowflakes?|undefined|\[object Object\]/i);
+    assert.equal(html.match(/rel="canonical"/g)?.length, 1, path);
+    assert.ok(html.includes(`rel="canonical" href="${origin + path}"`), path);
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+    assert.ok(title?.includes(config.brand));
+    const description = metadata(html, 'description');
+    assert.equal(metadata(html, 'og:title'), title);
+    assert.equal(metadata(html, 'og:description'), description);
+    assert.equal(metadata(html, 'og:url'), origin + path);
+    titles.add(title);
+    descriptions.add(description);
+    assert.doesNotMatch(html, /<script[^>]+src="(?:https?:)?\/\//i);
+
+    for (const [anchor] of html.matchAll(/<a\b[^>]*>/gi)) {
+      const href = anchor.match(/href="([^"]+)"/)?.[1];
+      assert.ok(href?.trim() && href !== '#', `Empty link on ${path}`);
+      const url = new URL(href, origin + path);
+      assert.equal(url.origin, origin, href);
+      if (['/mine', '/recover'].includes(url.pathname)) continue;
+      const target = bodies.get(url.pathname);
+      assert.ok(target, `Broken link on ${path} to ${href}`);
+      if (url.hash) assert.ok(target.includes(`id="${url.hash.slice(1)}"`), href);
+      if (url.search) {
+        assert.equal(url.pathname, '/');
+        assert.ok(awards.some(item => url.search === '?award=' + item.id), href);
+      }
+    }
+  }
+  assert.equal(titles.size, publicPaths.length);
+  assert.equal(descriptions.size, publicPaths.length);
+});
+
+test('home includes the creator, interactive sample, scoring explanation and FAQ without JS', () => {
+  const html = render('/');
+  assert.ok(html.includes('<title>My 2026 Awards – Get Anonymous Awards From Friends</title>'));
+  assert.equal(text(html.match(/<h1[^>]*>(.*?)<\/h1>/s)[1]), config.brand);
+  assert.equal(metadata(html, 'description'), 'Make a free trophy wall, guess three awards and share one link. Friends can send you a trophy and a private note without signing up. Open now or on New Year’s Eve.');
+  assert.match(html, /<button[^>]*data-sample="best-listener"/);
+  const body = text(html.match(/<main>(.*?)<\/main>/s)[1]);
+  const order = [
+    'Create my trophy wall', 'Sample wall', 'How it works',
+    'My 2026 Awards is a personal trophy wall your friends fill for you.',
+    'Make your predictions', 'Send one link', 'Open your trophies',
+    'Awards you could get', 'Maya', '2 of 3 predictions matched', 'Best Listener × 2',
+    'Who can see what?', 'Gold Wall Pass', 'Frequently asked questions', 'Create my trophy wall',
+  ];
+  let position = -1;
+  for (const phrase of order) {
+    position = body.indexOf(phrase, position + 1);
+    assert.notEqual(position, -1, `Missing or out of order: ${phrase}`);
+  }
+  assert.equal(html.match(/<summary\b/g)?.length, 9);
+  assert.match(body, /Is it free to create a trophy wall\?.*12 trophies.*Paid upgrades are currently unavailable\./);
+  assert.match(body, /How are my predictions scored\?.*two trophies and one correct guess/);
+  assert.match(body, /December 31.*8 PM.*time zone/);
+});
+
+test('the offer graph only lists available products and agrees with visible prices', () => {
+  for (const paid of [false, true]) {
+    const html = render('/', live, paid);
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/g)];
+    assert.equal(scripts.length, 1);
+    const data = JSON.parse(scripts[0][1]);
+    assert.equal(data['@context'], 'https://schema.org');
+    const graph = data['@graph'];
+    assert.deepEqual(graph.map(item => item['@type']).sort(), ['WebApplication', 'WebSite']);
+    for (const item of graph) {
+      assert.equal(item.name, config.brand);
+      assert.equal(item.url, origin + '/');
+    }
+    const app = graph.find(item => item['@type'] === 'WebApplication');
+    assert.equal(app.description, metadata(html, 'description'));
+    assert.deepEqual(app.offers.map(item => [item.price, item.priceCurrency]),
+      paid ? [['0', 'USD'], ['4.99', 'USD']] : [['0', 'USD']]);
+    assert.doesNotMatch(scripts[0][1], /aggregateRating|review|FAQPage/i);
+    for (const page of [html, render('/pricing', live, paid)]) {
+      assert.match(text(page), /\$4\.99 USD once per wall/);
+      assert.equal(page.includes('Checkout is closed'), !paid);
+      assert.equal(page.includes('Choose a wall to upgrade'), paid);
+    }
+  }
+});
+
+test('all award IDs, prompts, example notes and preselection links are available in HTML', () => {
+  const html = render(library);
+  assert.equal(awards.length, 30);
+  assert.equal(new Set(awards.map(item => item.id)).size, 30);
+  assert.equal(html.match(/data-category=/g)?.length, 6);
+  assert.equal(html.match(/Sample note/g)?.length, 6);
+  assert.match(html, /type="search"/);
+  for (const award of awards) {
+    assert.ok(html.includes(award.prompt));
+    assert.ok(html.includes(`data-copy-name="${award.name}"`));
+    assert.ok(html.includes(`href="/?award=${award.id}"`));
+  }
+});
+
+test('help, policies and payment support disclose the free limits and recovery requirements', () => {
+  assert.match(text(render('/help')), /recovery code.*nickname.*can’t restore access.*withdraw.*delete/i);
+  assert.match(text(render('/privacy')), /browser cookie.*withdraw.*Deleting a wall.*card details/i);
+  assert.match(text(render('/terms')), /one award.*removal.*recovery code/i);
+  assert.match(text(render('/refunds')), /unavailable.*full refund.*12-trophy limit.*keep all 15/i);
+  assert.match(text(render('/contact')), /support address is not available/i);
+  const contact = content('/contact', false, 'help@example.test', '<script>alert(1)</script>');
+  assert.match(contact, /href="mailto:help@example.test"/);
+  assert.doesNotMatch(contact, /<script>/);
+});
+
+test('private and invitation metadata omit the wall code, nickname, notes, predictions and commerce', () => {
+  const code = 'secretPublicCode';
+  for (const path of ['/mine', '/recover', '/checkout', '/order', '/result', '/w/' + code, '/m/' + code]) {
+    const html = frame(live, path, 'Private nickname and note', 'private', true);
+    assert.equal(metadata(html, 'robots'), 'noindex, nofollow');
+    const head = html.split('</head>')[0];
+    assert.doesNotMatch(head, /canonical|og:url|secretPublicCode|Private nickname|Maya|Best Listener|application\/ld\+json|Gold Wall Pass/);
+  }
+});

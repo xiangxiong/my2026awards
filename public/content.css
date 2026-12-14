@@ -1,0 +1,336 @@
+/* Public reading pages and the sections below the creator. */
+.marketing {
+  --copy: #c0cce5;
+  --space: clamp(48px, 6.1vw, 84px);
+}
+.marketing > section {
+  padding-block: var(--space);
+  position: relative;
+  scroll-margin-block-start: 16px;
+}
+.marketing :is(ul, ol) {
+  list-style: none;
+  padding: 0;
+}
+.marketing p:not(.eyebrow, .muted) {
+  color: var(--copy);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.marketing .lead {
+  font-size: clamp(1rem, 1.4vw, 1.14rem);
+  max-width: 66ch;
+  margin: 18px auto 0;
+}
+.marketing .eyebrow { margin-bottom: 14px; }
+.marketing .cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 34px clamp(28px, 5vw, 68px);
+  margin-top: clamp(28px, 3.8vw, 48px);
+}
+.marketing .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 22px;
+}
+.marketing .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 620;
+  color: var(--gold);
+}
+.marketing .text-link:hover,
+.marketing .examples h3 a:hover { text-decoration: underline; text-underline-offset: .22em; }
+.marketing section > .text-link { margin-top: 14px; }
+.marketing .cards h3 { letter-spacing: -.025em; font-size: 1.28rem; }
+.marketing .cards p { margin-top: 10px; }
+
+/* A single gold rule joins the introduction to the three numbered steps. */
+.marketing.home-info > section { text-align: center; }
+.marketing .steps::before,
+.marketing .cta::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e6bb6960 46%, #e6bb6960 54%, transparent);
+}
+.marketing .steps::after,
+.marketing .cta::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  top: -4px;
+  left: calc(50% - 4px);
+  background: var(--gold);
+  transform: rotate(45deg);
+  box-shadow: 0 0 18px #ffc35280;
+}
+.marketing .steps-list {
+  counter-reset: step;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.marketing .steps-list li { position: relative; }
+.marketing .steps-list li::before {
+  counter-increment: step;
+  content: counter(step, decimal-leading-zero);
+  display: block;
+  margin-bottom: 14px;
+  font: italic 2.6rem/1 Display, Georgia, serif;
+  letter-spacing: -.04em;
+  color: var(--gold);
+}
+.marketing .steps-list p { max-width: 34ch; margin-inline: auto; }
+.marketing .steps-list li + li::after {
+  content: "";
+  position: absolute;
+  width: 1px;
+  left: calc(clamp(14px, 2.5vw, 34px) * -1);
+  top: 20%;
+  bottom: 10%;
+  background: linear-gradient(transparent, var(--line) 25% 75%, transparent);
+}
+
+.marketing .examples {
+  border-top: 1px solid var(--line);
+  max-width: 1060px;
+  margin-inline: auto;
+}
+.marketing .examples .cards { text-align: left; }
+.marketing .examples li { position: relative; padding-left: 32px; }
+.marketing .examples li::before {
+  content: "";
+  position: absolute;
+  width: 17px;
+  height: 21px;
+  left: 0;
+  top: 11px;
+  background: linear-gradient(#fff0bd, #f5b951);
+  clip-path: polygon(50% 0,62% 36%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 36%);
+}
+.marketing .examples h3 a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--gold);
+}
+.marketing .examples p { margin-top: 0; }
+.marketing .examples .btn { margin-top: 38px; }
+
+/* The sample result and the final invitation share the hero's starlight. */
+.marketing .comparison,
+.marketing .cta {
+  isolation: isolate;
+  background: radial-gradient(ellipse at center, #233c753b 10%, transparent 72%);
+}
+.marketing .comparison::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .72;
+  background: url("/bundle/sky.svg") center / cover no-repeat;
+  mask-image: linear-gradient(90deg, #000 2%, transparent 27% 73%, #000 98%);
+}
+.marketing .comparison {
+  border-block: 1px solid var(--line);
+  background-color: #0c1630;
+  border-radius: 30px;
+  padding-inline: 22px;
+}
+.marketing .comparison .cards {
+  max-width: 680px;
+  margin-inline: auto;
+  gap: 0;
+}
+.marketing .comparison .cards > div { padding-inline: 12px; }
+.marketing .comparison .cards > div + div { border-left: 1px solid #ffdc8e45; }
+.marketing .comparison h3 { color: var(--gold); font-size: 1.1rem; }
+.marketing .comparison .cards p { color: var(--white); line-height: 2; font-size: 1.06rem; }
+.marketing .comparison > p:last-child { margin: 32px auto 0; max-width: 58ch; }
+
+.marketing .privacy > p { margin: 20px auto 0; max-width: 64ch; }
+.marketing .plans .cards {
+  text-align: left;
+  gap: 0;
+  margin-inline: auto;
+  max-width: 960px;
+}
+.marketing.home-info .plans { border-top: 1px solid var(--line); }
+.marketing .plans .cards > div { padding: 0 clamp(22px, 4vw, 54px) 0 0; }
+.marketing .plans .cards > div + div {
+  padding: 0 0 0 clamp(22px, 4vw, 54px);
+  border-left: 1px solid var(--line);
+}
+.marketing .plans .cards h3 {
+  font: 400 1.8rem/1.2 Display, Georgia, serif;
+  margin-bottom: 16px;
+}
+.marketing .plans .cards > div + div h3 { color: var(--gold); }
+.marketing .plans .cards .muted { font-size: .9rem; }
+.marketing .plans > .text-link { margin-top: 30px; }
+
+.marketing .faq {
+  max-width: 820px;
+  margin-inline: auto;
+  border-top: 1px solid var(--line);
+}
+.marketing .faq h2 { margin-bottom: 32px; }
+.marketing details { text-align: left; border-bottom: 1px solid var(--line); }
+.marketing summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 56px;
+  padding: 19px 0;
+  font-weight: 620;
+  font-size: 1.08rem;
+  color: var(--white);
+  cursor: pointer;
+}
+.marketing summary::-webkit-details-marker { display: none; }
+.marketing summary:hover, .marketing details[open] summary { color: var(--gold); }
+.marketing summary::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: linear-gradient(var(--gold) 0 0) center / 100% 2px no-repeat,
+              linear-gradient(var(--gold) 0 0) center / 2px 100% no-repeat;
+}
+.marketing details[open] summary::after { background-size: 100% 2px, 0 0; }
+.marketing details p { margin: -4px 34px 22px 0; }
+.marketing .cta { text-align: center; padding-bottom: 36px; }
+.marketing .cta h2 + p { margin: 16px auto 0; max-width: 55ch; }
+.marketing .cta > :is(.btn, .actions):not(:first-child) { margin-top: 25px; }
+
+/* Help and policies use a narrow reading measure and visible inline links. */
+.marketing.article { max-width: 770px; }
+.marketing.article > section:not(:first-child, .cta) {
+  padding-block: clamp(30px, 3vw, 42px);
+  border-top: 1px solid var(--line);
+}
+.marketing.article > section:first-child,
+.marketing.library > section:first-child { text-align: center; padding-bottom: calc(.74 * var(--space)); }
+.marketing.article h2 { font-size: clamp(1.55rem, 2.6vw, 2.1rem); line-height: 1.15; }
+.marketing.article section:not(.plans) > p:not(.lead) { margin-top: 15px; }
+.marketing.article p a {
+  display: inline;
+  font-weight: 540;
+  color: var(--gold);
+  text-decoration: underline;
+  text-decoration-color: #ffce746b;
+  text-underline-offset: .2em;
+}
+.marketing.article p a:hover { text-decoration-color: currentColor; }
+.marketing.article .plans .cards { margin-top: 26px; }
+.marketing.article .plans .cards h3 { font-size: 1.48rem; }
+.marketing.article .cta { padding-top: 48px; }
+
+/* Each award stays in one list row, with its own copy and prediction links. */
+.marketing.library { max-width: 1100px; }
+.marketing.library section:first-child .actions {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 14px;
+  text-align: left;
+  max-width: 680px;
+  margin: 32px auto 0;
+}
+.marketing.library label {
+  font-size: .9rem;
+  font-weight: 620;
+  color: var(--white);
+}
+.marketing.library :is(input, select) { margin-top: 7px; height: 52px; font-weight: 450; }
+.marketing.library #award-empty { margin-top: 24px; }
+.marketing.library [data-category] {
+  display: grid;
+  grid-template-columns: 29% minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 6%;
+  align-items: start;
+  padding-block: clamp(36px, 4.6vw, 66px);
+  border-top: 1px solid var(--line);
+}
+.marketing.library [data-category] h2 { color: var(--gold); }
+.marketing.library [data-category] > p { margin-top: 18px; }
+.marketing .award-list { grid-column: 2; grid-row: 1 / 3; }
+.marketing .award-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 20px;
+  align-items: center;
+  padding: 22px 0;
+  scroll-margin-top: 32px;
+}
+.marketing .award-list li + li { border-top: 1px solid var(--line); }
+.marketing .award-list li:first-child { padding-top: 0; }
+.marketing .award-list li:target {
+  background: #efb95612;
+  outline: 1px solid #efb95659;
+  outline-offset: 9px;
+}
+.marketing .award-list li h3 { font-size: 1.18rem; align-self: end; }
+.marketing .award-list li p { align-self: start; }
+.marketing .award-list .actions {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  gap: 4px 18px;
+  justify-content: flex-end;
+}
+.marketing .award-list .actions :is(button, a) { font-size: .915rem; min-height: 44px; }
+.marketing .award-list button[data-copy-name] { padding: 8px 14px; }
+
+@media (max-width: 1090px) {
+  .marketing.library [data-category] { display: block; }
+  .marketing.library [data-category] > p { max-width: 62ch; margin: 12px 0 28px; }
+}
+@media (max-width: 820px) {
+  .marketing .steps-list { gap: 22px; }
+  .marketing .steps-list li + li::after { display: none; }
+  .marketing .cards h3:not(.comparison h3, .plans h3) { font-size: 1.12rem; }
+  .marketing .award-list li { display: block; }
+  .marketing .award-list li p { margin-top: 5px; }
+  .marketing .award-list .actions { margin-top: 12px; justify-content: flex-start; }
+}
+@media (max-width: 680px) {
+  .marketing .cards:not(.comparison .cards) { grid-template-columns: 1fr; gap: 22px; }
+  .marketing .steps-list li { text-align: left; padding-left: 55px; }
+  .marketing .steps-list li::before { position: absolute; inset: -2px auto auto 0; font-size: 2rem; }
+  .marketing .steps-list p { margin: 6px 0 0; max-width: none; }
+  .marketing .examples li { padding-left: 27px; }
+  .marketing .examples .cards { gap: 14px; }
+  .marketing .examples .btn { margin-top: 25px; }
+  .marketing .comparison { border-radius: 20px; padding-inline: 12px; }
+  .marketing .comparison::before { opacity: .3; }
+  .marketing .comparison .cards > div { padding-inline: 4px; }
+  .marketing .comparison .cards h3 { font-size: .93rem; min-height: 2.8em; text-wrap: balance; }
+  .marketing .comparison .cards p { font-size: clamp(.82rem, 3.7vw, 1rem); }
+  .marketing .comparison > p:last-child { margin-top: 22px; font-size: .935rem; }
+  .marketing .plans .cards > div { padding: 0; }
+  .marketing .plans .cards > div + div { padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .marketing .plans .cards h3 { margin-bottom: 10px; }
+  .marketing .plans > .text-link { margin-top: 18px; }
+  .marketing summary { font-size: 1rem; padding: 16px 0; }
+  .marketing details p { font-size: .965rem; }
+  .marketing.library section:first-child .actions { grid-template-columns: 1fr; margin-top: 22px; }
+  .marketing.library [data-category] > p { font-size: .96rem; }
+  .marketing .award-list li h3 { font-size: 1.1rem; }
+}
+@media (max-width: 360px) {
+  .marketing .award-list .actions { gap: 5px 12px; }
+  .marketing .award-list .actions :is(button, a) { font-size: .865rem; }
+  .marketing .award-list button[data-copy-name] { padding: 8px 11px; }
+}

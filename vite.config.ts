@@ -6,7 +6,7 @@ import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
 import { sites } from "./scripts/vite/sites-vite-plugin";
 import { connectorPreview } from "./scripts/vite/connector-preview-plugin.mjs";
 
-const CLOUDFLARE_D1_DATABASE_ID = process.env.AWARDS_D1_ID || "00000000-0000-0000-0000-000000000000";
+const CLOUDFLARE_D1_DATABASE_ID = process.env.AWARDS_D1_ID || "da3afb8f-ff5d-419a-a552-966d51df3578";
 
 const { d1, r2 } = hostingConfig;
 

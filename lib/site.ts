@@ -5,11 +5,14 @@ import { esc, icon } from './html.ts';
 type Settings = ReturnType<typeof settings>;
 const library = '/funny-awards-for-friends';
 const { brand, year } = config;
+// Only these pages are offered to search engines. Everything else, including
+// invitation walls and parameterised home URLs, stays out of the index.
+export const indexable = new Set(['/', library, '/pricing', '/help']);
 export const pages = new Map<string, string[]>([
   [
     '/',
     [
-      brand + ' – Get Anonymous Awards From Friends',
+      'Give your friends awards – ' + brand,
       'Make a free trophy wall, guess three awards and share one link. Friends can send you a trophy and a private note without signing up. Open now or on New Year’s Eve.',
     ],
   ],
@@ -24,7 +27,7 @@ export const pages = new Map<string, string[]>([
     '/pricing',
     [
       'Pricing & Gold Wall Pass',
-      'Collect up to 12 trophies for free. Compare a free personal trophy wall with the optional Gold Wall Pass.',
+      `Collect up to ${config.free} trophies for free. Compare themes, reveal effects and the one-time Gold Wall Pass for up to ${config.gold} trophies.`,
     ],
   ],
   [
@@ -70,7 +73,7 @@ export function discovery(path: string, s: Settings) {
   }
   if (path === '/sitemap.xml') {
     const urls = s.published
-      ? [...pages.keys()].map((p) => `<url><loc>${esc(s.origin + p)}</loc></url>`).join('')
+      ? [...indexable].map((p) => `<url><loc>${esc(s.origin + p)}</loc></url>`).join('')
       : '';
     return new Response(
       `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`,
@@ -99,7 +102,7 @@ function showcase() {
 export function home() {
   return `<div id="create" class="hero">
     <div class="intro"><div class="kicker"><span></span> THE FRIENDSHIP EDITION <span></span></div>
-    <h1>My ${year} <em>Awards</em></h1>
+    <h1>Give your friends an <em>award</em></h1>
     <p class="question">What award would your friends give you this year?</p>
     <p class="pitch">Guess your top three. Share one link. Let your friends surprise you with a trophy and a note.</p></div>
     <form id="start" class="start" autocomplete="off">
@@ -111,7 +114,7 @@ export function home() {
   </div>`;
 }
 
-export function frame(s: Settings, path: string, body: string, kind: string, paid: boolean) {
+export function frame(s: Settings, path: string, body: string, kind: string, paid: boolean, query = '') {
   const meta = pages.get(path);
   const title = meta
     ? meta[0] + (path === '/' ? '' : ' | ' + brand)
@@ -147,7 +150,7 @@ export function frame(s: Settings, path: string, body: string, kind: string, pai
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
     <meta name="theme-color" content="#080f24"><link rel="icon" href="/favicon.svg">
-    ${meta && s.published ? '' : '<meta name="robots" content="noindex, nofollow">'}
+    ${s.published && indexable.has(path) && !query ? '' : '<meta name="robots" content="noindex, nofollow">'}
     ${meta ? `<link rel="canonical" href="${esc(canonical)}"><meta property="og:url" content="${esc(canonical)}">` : ''}
     <meta property="og:site_name" content="${brand}"><meta property="og:type" content="website">
     <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
@@ -160,7 +163,7 @@ export function frame(s: Settings, path: string, body: string, kind: string, pai
   </head><body data-page="${kind}" data-events="${s.events ? '1' : '0'}">
     <header><nav aria-label="Main">
     <a href="/" class="brand"><img src="/favicon.svg" width="31" height="31" alt="">My ${year} Awards</a>
-    <div class="nav-links"><a href="/#how-it-works">How it works</a><a href="${library}">Award ideas</a><a href="/pricing">Pricing</a></div>
+    <div class="nav-links"><a href="/#how-it-works">How it works</a><a href="${library}">Award ideas</a><a href="/pricing"${path === '/pricing' ? ' aria-current="page"' : ''}>Pricing</a></div>
     <a class="mine btn secondary" href="/mine">${icon('trophy')} My walls</a>
     <button class="mobile" id="menu" aria-label="Toggle navigation" aria-expanded="false">${icon('menu')}</button>
     </nav></header><main>

@@ -1,7 +1,7 @@
 import { settings } from './config.ts';
 import { content } from './content.ts';
 import { esc } from './html.ts';
-import { pages, home, frame, discovery } from './site.ts';
+import { pages, indexable, home, frame, discovery } from './site.ts';
 import { session, handleWalls } from './walls.ts';
 import { handlePayments, paymentsEnabled } from './payments.ts';
 
@@ -61,7 +61,7 @@ export async function serve(request: Request, env: Cloudflare.Env) {
       body = '';
     const paid = paymentsEnabled(env) && s.published;
     if (pages.has(path)) {
-      if (s.published) headers.delete('X-Robots-Tag');
+      if (s.published && indexable.has(path) && !url.search) headers.delete('X-Robots-Tag');
       if (path === '/') {
         kind = 'home';
         body = home();
@@ -95,7 +95,7 @@ export async function serve(request: Request, env: Cloudflare.Env) {
       const { cookie } = await session(request, env.DB);
       if (cookie) headers.set('Set-Cookie', cookie);
     }
-    return new Response(request.method === 'HEAD' ? null : frame(s, path, body, kind, paid), {
+    return new Response(request.method === 'HEAD' ? null : frame(s, path, body, kind, paid, url.search), {
       status,
       headers,
     });

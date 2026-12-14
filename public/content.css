@@ -223,8 +223,9 @@
 .marketing.article > section:first-child,
 .marketing.library > section:first-child { text-align: center; padding-bottom: calc(.74 * var(--space)); }
 .marketing.article h2 { font-size: clamp(1.55rem, 2.6vw, 2.1rem); line-height: 1.15; }
-.marketing.article section:not(.plans) > p:not(.lead) { margin-top: 15px; }
-.marketing.article p a {
+.marketing.article section > p:not(.lead) { margin-top: 15px; }
+.marketing.article p a,
+.pricing :is(td, p) a {
   display: inline;
   font-weight: 540;
   color: var(--gold);
@@ -232,10 +233,103 @@
   text-decoration-color: #ffce746b;
   text-underline-offset: .2em;
 }
-.marketing.article p a:hover { text-decoration-color: currentColor; }
-.marketing.article .plans .cards { margin-top: 26px; }
-.marketing.article .plans .cards h3 { font-size: 1.48rem; }
+.marketing.article p a:hover,
+.pricing :is(td, p) a:hover { text-decoration-color: currentColor; }
 .marketing.article .cta { padding-top: 48px; }
+
+/* Pricing keeps both plans side by side, including on a phone. */
+.nav-links a[aria-current="page"] { color: var(--gold); }
+.pricing {
+  max-width: 810px;
+  font-size: .96rem;
+}
+.pricing-intro {
+  position: relative;
+  padding: 48px 22% 30px 0;
+}
+.pricing-intro::after {
+  content: "";
+  position: absolute;
+  inset: 10% -5% 0 auto;
+  width: 32%;
+  background:
+    url("/bundle/cup.svg") center / auto 80% no-repeat,
+    url("/bundle/sky.svg") center / contain no-repeat,
+    radial-gradient(ellipse closest-side, #f1ab5540, transparent);
+}
+.pricing .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.pricing .eyebrow::after {
+  content: "";
+  width: 52px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
+.pricing h1 {
+  font-size: clamp(2rem, 5.4vw, 2.85rem);
+  margin-bottom: 14px;
+}
+.pricing h1 em { color: var(--gold); }
+.pricing > section {
+  padding: 24px 28px;
+  background: #101c36eb;
+  border: 1px solid #efc47542;
+  border-radius: 18px;
+  box-shadow: 0 12px 36px #02081b3b;
+}
+.pricing section + section { margin-top: 18px; }
+.pricing h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(1.4rem, 3vw, 1.7rem);
+  letter-spacing: -.02em;
+}
+.pricing .icon { color: var(--gold); width: 1em; height: 1em; }
+.pricing table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+  margin-top: 12px;
+  line-height: 1.45;
+  color: var(--copy);
+}
+.pricing :is(th, td) {
+  padding: 13px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.pricing th {
+  color: var(--white);
+  font-weight: 640;
+}
+.pricing th:first-child { width: 25%; }
+.pricing .wall-plans th:nth-child(2) { width: 34%; }
+.pricing .wall-plans th:last-child,
+.pricing .wall-plans td:last-child strong { color: var(--gold); }
+.pricing .wall-plans strong { font-size: 1.08em; color: var(--white); }
+.pricing .wall-plans span { font-size: .9em; color: var(--muted); }
+.pricing section p { margin-top: 14px; }
+.pricing section > .text-link { margin: 4px 0 -10px; gap: 8px; }
+.pricing .btn { margin: 20px 0 5px; }
+.pricing .btn .icon { color: inherit; width: 1.15em; height: 1.15em; }
+@media (max-width: 680px) {
+  .marketing.pricing { width: calc(100% - 32px); font-size: .9rem; }
+  .pricing-intro { padding: 30px 0 20px; }
+  .pricing-intro::after { width: 30%; inset: 0 0 auto auto; height: 124px; }
+  .pricing h1 { font-size: clamp(1.75rem, 7.7vw, 2.1rem); }
+  .pricing h1 em { display: block; }
+  .pricing > section { padding: 19px 16px; }
+  .pricing :is(th, td) { padding: 12px 4px; font-size: .86rem; }
+  .pricing th:first-child { width: 30%; padding-left: 0; }
+  .pricing :is(th, td):last-child { padding-right: 0; }
+  .pricing .wall-plans th:nth-child(2) { width: 31%; }
+  .pricing .wall-plans span { display: block; }
+  .pricing .btn { width: 100%; }
+}
 
 /* Each award stays in one list row, with its own copy and prediction links. */
 .marketing.library { max-width: 1100px; }

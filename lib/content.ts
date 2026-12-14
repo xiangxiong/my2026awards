@@ -153,6 +153,7 @@ function library() {
       <p class="eyebrow">Award ideas</p>
       <h1>${awards.length} funny awards for friends</h1>
       <p class="lead">Find a trophy that fits your friend. Copy the name, then use their invite link to give it. Think you’d win it yourself? Pick it as your first guess for a new wall.</p>
+      <p>These friendship awards work all year: at a birthday dinner, on the anniversary of a group chat, or on an ordinary Tuesday. Each one below says when to give it and includes a line you can borrow for the note.</p>
       <div class="actions">
         <label>Search awards<input type="search" id="award-search" placeholder="Try listener or snack"></label>
         <label>Category<select id="award-category">
@@ -170,13 +171,15 @@ function library() {
       <ul class="award-list">${awards
         .filter((award) => award.category === category)
         .map(
-          ({ id, name, prompt }) =>
+          ({ id, name, prompt, occasion, example }) =>
             `<li id="${esc(id)}" data-award="${esc(id)}">
           <h3>${esc(name)}</h3>
           <p>${esc(prompt)}</p>
+          <p class="occasion">Give it ${esc(occasion)}.</p>
+          <p class="sample-line">“${esc(example)}”</p>
           <div class="actions">
             <button type="button" class="btn secondary" data-copy-name="${esc(name)}" aria-label="Copy name of ${esc(name)}">${icon('copy')} Copy name</button>
-            <a class="text-link" href="/?award=${encodeURIComponent(id)}" aria-label="Predict ${esc(name)} on my wall">Predict this award</a>
+            <a class="text-link" href="/?award=${encodeURIComponent(id)}" rel="nofollow" aria-label="Predict ${esc(name)} on my wall">Predict this award</a>
           </div>
         </li>`,
         )
@@ -209,6 +212,51 @@ function article(title: string, summary: string, body: string) {
   </div>`;
 }
 
+function pricing(paid: boolean) {
+  return `<div class="marketing pricing">
+    <div class="pricing-intro">
+      <p class="eyebrow">Pricing</p>
+      <h1>Start free. <em>No subscriptions.</em></h1>
+      <p>Create your ${year} trophy wall for free. Only the wall owner can buy a Gold Wall Pass, and friends always give awards for free.</p>
+    </div>
+    <section>
+      <h2 id="wall-plans">${icon('trophy')} Compare walls</h2>
+      <table aria-labelledby="wall-plans" class="wall-plans">
+        <thead><tr><th scope="col">Feature</th><th scope="col">Free wall</th><th scope="col">Gold Wall Pass</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Price</th><td><strong>$0</strong></td>
+            <td><strong>${price} ${currency}</strong> <span>once per wall</span></td></tr>
+          <tr><th scope="row">Capacity</th><td>${free} trophies</td><td>${gold} trophies</td></tr>
+          <tr><th scope="row">Theme</th><td>${config.themes.length} themes</td><td>Gold Spotlight</td></tr>
+          <tr><th scope="row">Reveal</th><td>Standard animation</td><td>Celebration effect</td></tr>
+        </tbody>
+      </table>
+      <p>Each award takes one spot, even if two friends choose the same one. Upgrading keeps all your trophies and adds ${gold - free} more spots.</p>
+      ${paid ? `<a class="text-link" href="/mine">Choose a wall to upgrade ${icon('arrow-right')}</a>` : ''}
+    </section>
+    <section>
+      <h2 id="wall-features">${icon('star')} Included with every wall</h2>
+      <table aria-labelledby="wall-features">
+        <tbody>
+          <tr><th scope="row">Awards</th><td>Friends can pick from <a href="${catalog}">all ${awards.length} awards</a> and leave a private note, signed or anonymous.</td></tr>
+          <tr><th scope="row">Predictions</th><td>Guess three awards before sharing your link, or skip the guesses.</td></tr>
+          <tr><th scope="row">Opening time</th><td>Open trophies as they arrive or save them for New Year’s Eve.</td></tr>
+          <tr><th scope="row">Results</th><td>Read every note, check your predictions and share a summary.</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>${icon('shield-check')} Checkout and refunds</h2>
+      <p>${paid
+        ? 'Choose a wall in My walls and review the total before paying through Waffo. You pay once for that wall.'
+        : 'Checkout is closed. You can still make a free wall and invite friends.'}
+        Your pass stays with your wall when you <a href="/recover">recover it</a> on another device.</p>
+      <p>Gold never reveals anonymous senders or opens trophies early. <a href="/refunds">Refunds and payment help</a></p>
+      <a class="btn primary" href="/#create">${icon('arrow-left')} Create my free wall</a>
+    </section>
+  </div>`;
+}
+
 export function content(path: string, paid: boolean, contact: string, operator: string): string {
   switch (path) {
     case '/':
@@ -216,22 +264,7 @@ export function content(path: string, paid: boolean, contact: string, operator: 
     case catalog:
       return library();
     case '/pricing':
-      return article(
-        'Pricing',
-        'Friends always give awards for free. Only the wall owner can upgrade.',
-        `
-      <section class="plans"><h2>Choose what fits your wall</h2>${plans(paid)}</section>
-      <section>
-        <h2>Award choices and trophy space</h2>
-        <p>Every friend can choose from <a href="${catalog}">all ${awards.length} awards</a>. If two friends give you ${awardNames.get('best-listener')}, that fills two of your ${free} free spaces.</p>
-        <p>A full wall pauses new awards. Removing a trophy frees up a space if your wall is still accepting awards. A Gold Wall Pass raises the total to ${gold}, including any trophies you already have.</p>
-      </section>
-      <section>
-        <h2>One wall, one payment</h2>
-        <p>${paid ? 'Open an eligible wall to review the total and continue to checkout.' : 'New purchases are currently unavailable.'} A pass stays with that wall when you <a href="/recover">recover it on another device</a>. It never reveals anonymous senders or unlocks trophies early.</p>
-        <p>For example, if you have two walls and upgrade one, the other still has room for ${free} trophies. See <a href="/refunds">refunds and payment help</a>.</p>
-      </section>`,
-      );
+      return pricing(paid);
     case '/help':
       return article(
         'Help with your trophy wall',

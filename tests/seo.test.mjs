@@ -7,6 +7,7 @@ import { discovery, frame, home, pages } from '../lib/site.ts';
 
 const library = '/funny-awards-for-friends';
 const publicPaths = ['/', library, '/pricing', '/help', '/privacy', '/terms', '/refunds', '/contact'];
+const indexablePaths = ['/', library, '/pricing', '/help'];
 const request = new URL('http://127.0.0.1:5178/?award=best-listener&utm_campaign=not-canonical');
 const local = settings({}, request);
 // Reserved test origin exercises deployment behavior without any network or credentials.
@@ -32,7 +33,7 @@ function metadata(html, key) {
   return value;
 }
 
-test('only the eight published public pages appear in the sitemap', async () => {
+test('only the four indexable pages appear in the sitemap', async () => {
   assert.deepEqual(new Set(pages.keys()), new Set(publicPaths));
   assert.equal(live.published, true);
   assert.equal(live.origin, origin);
@@ -42,7 +43,7 @@ test('only the eight published public pages appear in the sitemap', async () => 
   const xml = await response.text();
   assert.match(xml, /<urlset[^>]+sitemaps.org\/schemas\/sitemap\/0.9/);
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  assert.deepEqual(urls.sort(), publicPaths.map(path => origin + path).sort());
+  assert.deepEqual(urls.sort(), indexablePaths.map(path => origin + path).sort());
 });
 
 test('public resources and invitations stay crawlable so robots can read page directives', async () => {
@@ -85,7 +86,12 @@ test('public initial HTML has unique metadata, a canonical URL, one heading and 
   for (const [path, html] of bodies) {
     assert.match(html, /<html lang="en-US">/);
     assert.equal(html.match(/<h1\b/g)?.length, 1, path);
-    assert.doesNotMatch(html, /noindex|localhost|127\.0\.0\.1|not-canonical|\badvent\b|adventwithfriends|christmas|snowflakes?|undefined|\[object Object\]/i);
+    assert.doesNotMatch(html, /localhost|127\.0\.0\.1|not-canonical|\badvent\b|adventwithfriends|christmas|snowflakes?|undefined|\[object Object\]/i);
+    if (indexablePaths.includes(path)) {
+      assert.doesNotMatch(html, /name="robots"/, path);
+    } else {
+      assert.equal(metadata(html, 'robots'), 'noindex, nofollow', path);
+    }
     assert.equal(html.match(/rel="canonical"/g)?.length, 1, path);
     assert.ok(html.includes(`rel="canonical" href="${origin + path}"`), path);
     const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
@@ -118,10 +124,16 @@ test('public initial HTML has unique metadata, a canonical URL, one heading and 
   assert.equal(descriptions.size, publicPaths.length);
 });
 
+test('parameterised home URLs stay out of the index', () => {
+  const html = frame(live, '/', home(), 'home', false, '?award=best-listener');
+  assert.equal(metadata(html, 'robots'), 'noindex, nofollow');
+  assert.ok(html.includes(`rel="canonical" href="${origin}/"`));
+});
+
 test('home includes the creator, interactive sample, scoring explanation and FAQ without JS', () => {
   const html = render('/');
-  assert.ok(html.includes('<title>My 2026 Awards – Get Anonymous Awards From Friends</title>'));
-  assert.equal(text(html.match(/<h1[^>]*>(.*?)<\/h1>/s)[1]), config.brand);
+  assert.ok(html.includes('<title>Give your friends awards – My 2026 Awards</title>'));
+  assert.equal(text(html.match(/<h1[^>]*>(.*?)<\/h1>/s)[1]), 'Give your friends an award');
   assert.equal(metadata(html, 'description'), 'Make a free trophy wall, guess three awards and share one link. Friends can send you a trophy and a private note without signing up. Open now or on New Year’s Eve.');
   assert.match(html, /<button[^>]*data-sample="best-listener"/);
   const body = text(html.match(/<main>(.*?)<\/main>/s)[1]);
@@ -178,8 +190,10 @@ test('all award IDs, prompts, example notes and preselection links are available
   assert.match(html, /type="search"/);
   for (const award of awards) {
     assert.ok(html.includes(award.prompt));
+    assert.ok(html.includes(award.occasion));
+    assert.ok(html.includes(award.example));
     assert.ok(html.includes(`data-copy-name="${award.name}"`));
-    assert.ok(html.includes(`href="/?award=${award.id}"`));
+    assert.ok(html.includes(`href="/?award=${award.id}" rel="nofollow"`));
   }
 });
 

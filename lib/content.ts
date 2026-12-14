@@ -274,6 +274,7 @@ export function content(path: string, paid: boolean, contact: string, operator: 
         <p>We save your wall settings, predictions, trophies, notes, any signatures and activity times on our server. A browser cookie lasting up to one year lets you return, withdraw your own award and manage walls. Anyone using that browser may have the same access.</p>
         <p>We keep a one-way digest of the recovery code. We use temporary identifiers derived from browser sessions and network addresses to limit abuse. The one-award limit applies to a browser session, so we can’t reliably identify the same person across devices.</p>
         <p>When enabled, our own usage counts can link actions such as giving an award and creating a wall. These counts omit names, notes, recovery codes and invitation URLs.</p>
+        <p>Every page also loads a third-party analytics script from pvuv.ai. It records page views, the address of the page you opened (which can include a wall code), the referring site, approximate location and browser details. It never receives names, notes or recovery codes from us, but a wall code contained in the address you visited is part of that address.</p>
       </section>
       <section>
         <h2>Keeping and deleting data</h2>

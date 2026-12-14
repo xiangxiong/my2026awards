@@ -13,7 +13,7 @@ const testCheckout = `href="${esc(testCheckoutUrl)}" target="_blank" rel="noopen
 const priceLink = `class="gold-price" ${testCheckout} aria-label="${price} ${currency} once per wall, open Waffo test checkout in a new tab"`;
 const reveal = `December 31, ${year}, at ${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
 const catalog = '/funny-awards-for-friends';
-const create = '<a class="btn primary" href="/#create">Create my trophy wall</a>';
+const create = '<a class="btn primary" href="/#create">Create My Award Wall</a>';
 const mine = '<a class="btn secondary" href="/mine">My walls</a>';
 
 const awardNames = new Map(awards.map(({ id, name }) => [id, esc(name)]));
@@ -53,50 +53,57 @@ function plans(paid: boolean) {
   </div>`;
 }
 
-function faq(paid: boolean) {
-  const questions = [
+export function questions(paid: boolean): [string, string][] {
+  return [
     [
-      `What is ${brand}?`,
-      'It’s a personal end-of-year awards page. Your friends give you trophies, and you can compare their picks with three guesses you made before sharing.',
+      'What is an anonymous message website?',
+      'It is a website where people can send you a message without showing their name. On MyAwardWall each message arrives attached to a virtual award, so you receive a trophy and a short note that only you can open.',
     ],
     [
-      'How do I let friends give me awards online?',
-      'Enter your nickname, make three guesses or skip that step, and share your link. Each friend chooses one award and can add a short note. No one needs an account.',
+      'How can I receive anonymous messages from friends?',
+      'Create a wall with your nickname and share the invite link. A friend opens it, picks one of the 30 awards, and can add a note of up to 200 characters with their name hidden by default. You read everything from your private wall.',
     ],
     [
-      'Is it free to create a trophy wall?',
-      `Yes. You can collect ${free} trophies and read every note for free. ${
+      'How do I create an anonymous message link?',
+      'Enter a nickname on the home page and create your wall. The next screen shows your invite link and a recovery code. Copy the link into a chat, a bio or an Instagram Story, and friends can start sending awards right away.',
+    ],
+    [
+      'Is MyAwardWall free to use?',
+      `Yes. A free wall collects up to ${free} trophies, includes all ${awards.length} awards, three predictions and every note a friend writes. ${
         paid
-          ? `An optional ${price} one-time upgrade gives this wall room for ${gold} trophies and a gold theme.`
-          : 'Paid upgrades are currently unavailable.'
+          ? `An optional one-time ${price} Gold Wall Pass raises the limit to ${gold} trophies and adds a gold theme. There is no subscription.`
+          : 'Paid upgrades are currently unavailable, so a wall never asks you for payment.'
       }`,
     ],
     [
-      'Can my friends send anonymous awards?',
-      'Yes. The name field is off by default. Friends can sign a note if they want to. A personal story or writing style can still give someone away.',
+      'Can I send an anonymous message without signing up?',
+      'Yes. Friends do not create an account to send an award: they open your link, choose an award, optionally write a note, and send. Your own wall also needs no account, just a nickname and a recovery code you keep somewhere safe.',
     ],
     [
-      'Who can read my award notes?',
-      'Only the wall owner can open received notes on the wall. Other visitors can see how many trophies have arrived, but they can’t read the notes or see who sent them.',
+      'Can I see who sent me an anonymous message?',
+      'Only if the sender signs it. Names are hidden by default, so most notes arrive unattributed. You see the award, the note and when it arrived. A distinctive story or writing style can still reveal who sent it.',
     ],
     [
-      'Do I have to wait for everyone to vote?',
-      `No. In Open anytime mode, you can open your first trophy as soon as it arrives. If you choose New Year’s Eve, trophies unlock on ${reveal} in the time zone you selected when creating the wall.`,
+      'How do I share my anonymous message link on Instagram?',
+      'Copy your invite link from your wall, then add it to an Instagram Story with the Link sticker. You can also place it in a bio or send it in a direct message. Keep your recovery code out of Stories and screenshots.',
     ],
     [
-      'How are my predictions scored?',
-      `Each different award you guessed correctly counts once. If two friends give you ${awardNames.get('best-listener')}, you get two trophies and one correct guess.`,
+      `How do I create my ${year} awards?`,
+      `Create a wall, then pick three awards you think friends would choose for you, or skip the guesses. Friends send their real picks through your link. Compare both lists to see your matches, and open trophies as they arrive or on December 31, ${year}.`,
     ],
     [
-      'Can I share my awards on Instagram or WhatsApp?',
-      'Yes. Copy your invite link into a WhatsApp chat or add it to an Instagram Story using the Link sticker. Share the invitation, and keep your recovery code private.',
+      'Can I receive anonymous awards from friends?',
+      'Yes. Every message on MyAwardWall arrives as an award. A friend picks the trophy that fits you and adds a note if they want to. The trophy appears on your wall with the note kept private to you.',
     ],
     [
-      'How is this different from a group poll?',
-      'Every award sent through your link goes to you. There’s no guest list to build or winner to pick from a group. You can start with a single friend.',
+      'Is MyAwardWall different from a traditional anonymous messaging website?',
+      'Traditional anonymous sites are open inboxes where anyone can send anything at any time. Here every message is tied to one award you invited through your own link, notes stop at 200 characters, and only the wall owner can read them. There is no public feed.',
     ],
   ];
-  return questions
+}
+
+function faq(paid: boolean) {
+  return questions(paid)
     .map(
       ([question, answer]) => `<details><summary>${esc(question)}</summary><p>${esc(answer)}</p></details>`,
     )
@@ -105,22 +112,38 @@ function faq(paid: boolean) {
 
 function home(paid: boolean) {
   return `<div class="marketing home-info">
+    <section class="privacy" id="what-is">
+      <h2>What Is an Anonymous Message Website?</h2>
+      <p>An anonymous message website lets you receive messages from friends without requiring them to reveal their names. MyAwardWall adds a playful twist by turning each message into a personal award. Create your wall, share your link, and discover how your friends see you in ${year}.</p>
+    </section>
     <section class="steps" id="how-it-works">
-      <h2>How it works</h2>
+      <h2>How to Receive Anonymous Messages From Friends</h2>
       <p class="lead">${brand} is a personal trophy wall your friends fill for you. Share one link so each friend can choose an award and leave a private note. Guess three awards before you share, then see which ones you got right. You can start free without an account.</p>
       <ol class="cards steps-list">
-        <li><h3>Make your predictions</h3><p>Pick three different awards or skip this step. Your guesses lock when you create your wall.</p></li>
-        <li><h3>Send one link</h3><p>Each friend can give you a trophy and add a note of up to 200 characters.</p></li>
-        <li><h3>Open your trophies</h3><p>Open the first one as soon as it arrives, or save them all for New Year’s Eve.</p></li>
+        <li><h3>Create your award wall</h3><p>Add a nickname and, if you like, three awards you expect to win. Your guesses lock when the wall is created.</p></li>
+        <li><h3>Share your anonymous message link</h3><p>Copy your invite link into a chat, a bio or a Story. Each friend gives one trophy and can add a note of up to 200 characters.</p></li>
+        <li><h3>Reveal your awards and messages</h3><p>Open the first trophy as soon as it arrives, or save the whole wall for New Year’s Eve.</p></li>
       </ol>
     </section>
+    <section class="privacy" id="different">
+      <h2>What Makes MyAwardWall Different?</h2>
+      <ul class="cards">
+        <li><h3>Anonymous messages with virtual trophies</h3><p>A message is never a bare text box. Your friend picks an award, adds a note if they want, and it lands on your wall as a trophy.</p></li>
+        <li><h3>Predict your top three awards</h3><p>Guess before you share. Every different award you guessed right counts once, so two Best Listener trophies still mean one match.</p></li>
+        <li><h3>Personalized friendship awards</h3><p>Choose from ${awards.length} awards, from Best Listener to Group Chat MVP, plus a ${esc(gefeiHero.badge)} edition.</p></li>
+        <li><h3>Private notes from friends</h3><p>Visitors see your nickname and how many trophies arrived. Only you can open the notes or read who signed them.</p></li>
+        <li><h3>Instant reveals or New Year’s Eve surprises</h3><p>Open trophies one by one, or schedule the reveal for ${reveal} in the time zone you pick.</p></li>
+        <li><h3>No account required</h3><p>You need a nickname, not a password. A recovery code brings you back to your wall.</p></li>
+      </ul>
+    </section>
     <section class="examples">
-      <h2>Awards you could get</h2>
+      <h2>${awards.length} Funny Awards for Friends</h2>
+      <p class="lead">Award ideas you can give through any invite link. Open one to see when to use it and a sample line you can borrow.</p>
       <ul class="cards">
         <li class="edition-example">
           <img src="/bundle/gefei.svg" alt="" width="80" height="96" loading="lazy">
           <div><span class="edition-badge">${esc(gefeiHero.badge)}</span>
-            <h3><a href="${catalog}#${gefeiHero.id}">${esc(gefeiHero.name)}</a></h3>
+            <h3><a href="${catalog}#${gefeiHero.id}">${esc(gefeiHero.name)} award idea</a></h3>
             <p>${esc(gefeiHero.description)}</p>
           </div>
           <button type="button" class="btn play" data-sample="${gefeiHero.id}">${icon('play')} Preview trophy</button>
@@ -128,10 +151,24 @@ function home(paid: boolean) {
         ${examples
         .map(
           ([id, example]) =>
-            `<li><h3><a href="${catalog}#${id}">${awardNames.get(id)}</a></h3><p>${esc(example)}</p></li>`,
+            `<li><h3><a href="${catalog}#${id}">${awardNames.get(id)} award idea</a></h3><p>${esc(example)}</p></li>`,
         )
         .join('')}</ul>
-      <a class="btn secondary" href="${catalog}">Browse all ${awards.length} awards</a>
+      <a class="btn secondary" href="${catalog}">Browse all ${awards.length} funny awards for friends</a>
+    </section>
+    <section class="privacy" id="examples">
+      <h2>Anonymous Message Examples for Friends</h2>
+      <p class="eyebrow">Examples only</p>
+      <p>These six anonymous messages for friends show how short a note can be. They are written for this page, not collected from users.</p>
+      <ul class="cards">
+        <li><h3>Best Listener</h3><p>“You made my hardest days a little easier just by listening.”</p></li>
+        <li><h3>Group Chat MVP</h3><p>“You somehow kept our group chat alive all year.”</p></li>
+        <li><h3>Meme Curator</h3><p>“You always knew exactly which meme would make me laugh.”</p></li>
+        <li><h3>Snack Hero</h3><p>“You packed the snacks that saved a two-hour hike that took six.”</p></li>
+        <li><h3>Comeback of the Year</h3><p>“You lost the pitch, rebuilt it, and won the work back in six weeks.”</p></li>
+        <li><h3>Bravest Move</h3><p>“You spoke up in that meeting even though your voice was shaking.”</p></li>
+      </ul>
+      <a class="text-link" href="${catalog}">See every award you can send</a>
     </section>
     <section class="comparison">
       <p class="eyebrow">Sample wall · Maya</p>

@@ -1,6 +1,7 @@
 import { awards } from './awards.ts';
 import { config, type settings } from './config.ts';
 import { esc, icon } from './html.ts';
+import { questions } from './content.ts';
 
 type Settings = ReturnType<typeof settings>;
 const library = '/funny-awards-for-friends';
@@ -12,8 +13,8 @@ export const pages = new Map<string, string[]>([
   [
     '/',
     [
-      'Give your friends awards – ' + brand,
-      'Make a free trophy wall, guess three awards and share one link. Friends can send you a trophy and a private note without signing up. Open now or on New Year’s Eve.',
+      'Anonymous Message Website for Friends – My 2026 Awards',
+      'Create a free anonymous message link and let friends send you virtual awards and private notes. Discover what your friends think of you in 2026. No signup needed.',
     ],
   ],
   [
@@ -102,13 +103,13 @@ function showcase() {
 export function home() {
   return `<div id="create" class="hero">
     <div class="intro"><div class="kicker"><span></span> THE FRIENDSHIP EDITION <span></span></div>
-    <h1>Give your friends an <em>award</em></h1>
-    <p class="question">What award would your friends give you this year?</p>
-    <p class="pitch">Guess your top three. Share one link. Let your friends surprise you with a trophy and a note.</p></div>
+    <h1 class="long">Anonymous Message Website for <em>Friends</em></h1>
+    <p class="question">What award would your friends give you in ${year}?</p>
+    <p class="pitch">Create your free anonymous message link. Let friends surprise you with virtual trophies and private notes. Guess your top three awards and see how well you know yourself.</p></div>
     <form id="start" class="start" autocomplete="off">
       <label class="name">${icon('user-round')}<input id="nickname" aria-label="Your name or nickname" placeholder="Your name or nickname" required enterkeyhint="next" autocomplete="off"></label>
-      <button class="btn primary wide" type="submit">Create my trophy wall ${icon('arrow-right')}</button>
-      <p class="trust">Free to start <i>·</i> No account needed <i>·</i> One friend is enough</p>
+      <button class="btn primary wide" type="submit">Create My Award Wall ${icon('arrow-right')}</button>
+      <p class="trust">Free to start <i>·</i> No sign-up required <i>·</i> One friend is enough</p>
     </form>
     ${showcase()}
   </div>`;
@@ -130,11 +131,12 @@ export function frame(s: Settings, path: string, body: string, kind: string, pai
   const description =
     meta?.[1] || 'Choose a trophy and send a private note to a friend. No account needed.';
   const canonical = s.origin + path;
-  const graph = [
-    { '@type': 'WebSite', name: brand, url: s.origin + '/', inLanguage: s.lang },
+  const graph: Record<string, unknown>[] = [
+    { '@type': 'WebSite', name: brand, alternateName: 'MyAwardWall', url: s.origin + '/', inLanguage: s.lang },
     {
       '@type': 'WebApplication',
       name: brand,
+      alternateName: 'MyAwardWall',
       url: s.origin + '/',
       description: pages.get('/')![1],
       applicationCategory: 'EntertainmentApplication',
@@ -154,6 +156,16 @@ export function frame(s: Settings, path: string, body: string, kind: string, pai
       ],
     },
   ];
+  if (path === '/') {
+    graph.push({
+      '@type': 'FAQPage',
+      mainEntity: questions(paid).map(([question, answer]) => ({
+        '@type': 'Question',
+        name: question,
+        acceptedAnswer: { '@type': 'Answer', text: answer },
+      })),
+    });
+  }
   return `<!doctype html><html lang="${s.lang}"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
@@ -163,6 +175,7 @@ export function frame(s: Settings, path: string, body: string, kind: string, pai
     <meta property="og:site_name" content="${brand}"><meta property="og:type" content="website">
     <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
     <meta property="og:image" content="${esc(s.origin)}/share.png"><meta property="og:image:alt" content="${brand}"><meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(s.origin)}/share.png">
     ${path === '/' ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c')}</script>` : ''}
     <link rel="preload" href="/bundle/serif.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/content.css">

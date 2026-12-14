@@ -21,8 +21,11 @@ function render(path, site = live, paid = false) {
   return frame(site, path, body, path === '/' ? 'home' : 'content', paid);
 }
 
+const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" };
 function text(html) {
-  return html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  return html.replace(/<[^>]+>/g, '')
+    .replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, entity) => entities[entity])
+    .replace(/\s+/g, ' ').trim();
 }
 
 function metadata(html, key) {
@@ -137,30 +140,35 @@ test('parameterised home URLs stay out of the index', () => {
 
 test('home includes the creator, interactive sample, scoring explanation and FAQ without JS', () => {
   const html = render('/');
-  assert.ok(html.includes('<title>Give your friends awards – My 2026 Awards</title>'));
-  assert.equal(text(html.match(/<h1[^>]*>(.*?)<\/h1>/s)[1]), 'Give your friends an award');
-  assert.equal(metadata(html, 'description'), 'Make a free trophy wall, guess three awards and share one link. Friends can send you a trophy and a private note without signing up. Open now or on New Year’s Eve.');
+  assert.ok(html.includes('<title>Anonymous Message Website for Friends – My 2026 Awards</title>'));
+  assert.equal(text(html.match(/<h1[^>]*>(.*?)<\/h1>/s)[1]), 'Anonymous Message Website for Friends');
+  assert.equal(metadata(html, 'description'), 'Create a free anonymous message link and let friends send you virtual awards and private notes. Discover what your friends think of you in 2026. No signup needed.');
   assert.match(html, /<button[^>]*data-sample="best-listener"/);
   const body = text(html.match(/<main>(.*?)<\/main>/s)[1]);
   const order = [
-    'Create my trophy wall', 'Sample wall', 'How it works',
+    'Create My Award Wall', 'Sample wall',
+    'What Is an Anonymous Message Website?',
+    'How to Receive Anonymous Messages From Friends',
     'My 2026 Awards is a personal trophy wall your friends fill for you.',
-    'Make your predictions', 'Send one link', 'Open your trophies',
-    'Awards you could get', 'Maya', '2 of 3 predictions matched', 'Best Listener × 2',
-    'Who can see what?', 'Gold Wall Pass', 'Frequently asked questions', 'Create my trophy wall',
+    'Create your award wall', 'Share your anonymous message link', 'Reveal your awards and messages',
+    'What Makes MyAwardWall Different?',
+    '31 Funny Awards for Friends',
+    'Anonymous Message Examples for Friends',
+    'Maya', '2 of 3 predictions matched', 'Best Listener × 2',
+    'Who can see what?', 'Gold Wall Pass', 'Frequently asked questions', 'Create My Award Wall',
   ];
   let position = -1;
   for (const phrase of order) {
     position = body.indexOf(phrase, position + 1);
     assert.notEqual(position, -1, `Missing or out of order: ${phrase}`);
   }
-  assert.equal(html.match(/<summary\b/g)?.length, 9);
-  assert.match(body, /Is it free to create a trophy wall\?.*12 trophies.*Paid upgrades are currently unavailable\./);
-  assert.match(body, /How are my predictions scored\?.*two trophies and one correct guess/);
+  assert.equal(html.match(/<summary\b/g)?.length, 10);
+  assert.match(body, /Is MyAwardWall free to use\?.*12 trophies.*Paid upgrades are currently unavailable/);
+  assert.match(body, /Every different award you guessed right counts once.*one match/);
   assert.match(body, /December 31.*8 PM.*time zone/);
 });
 
-test('the offer graph only lists available products and agrees with visible prices', () => {
+test('homepage structured data reflects the visible FAQ and available offers', () => {
   for (const paid of [false, true]) {
     const html = render('/', live, paid);
     const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/g)];
@@ -168,16 +176,32 @@ test('the offer graph only lists available products and agrees with visible pric
     const data = JSON.parse(scripts[0][1]);
     assert.equal(data['@context'], 'https://schema.org');
     const graph = data['@graph'];
-    assert.deepEqual(graph.map(item => item['@type']).sort(), ['WebApplication', 'WebSite']);
-    for (const item of graph) {
+    assert.deepEqual(graph.map(item => item['@type']).sort(), ['FAQPage', 'WebApplication', 'WebSite']);
+    for (const item of graph.filter(item => item['@type'] !== 'FAQPage')) {
       assert.equal(item.name, config.brand);
+      assert.equal(item.alternateName, 'MyAwardWall');
       assert.equal(item.url, origin + '/');
     }
+    const visible = [...html.matchAll(/<details\b[^>]*>\s*<summary\b[^>]*>(.*?)<\/summary>\s*<p\b[^>]*>(.*?)<\/p>\s*<\/details>/gs)]
+      .map(([, question, answer]) => [text(question), text(answer)]);
+    assert.equal(visible.length, 10);
+    assert.equal(new Set(visible.map(([question]) => question)).size, 10);
+    const faq = graph.find(item => item['@type'] === 'FAQPage');
+    assert.equal(faq.mainEntity.length, visible.length);
+    for (const [index, [question, answer]] of visible.entries()) {
+      const words = answer.split(/\s+/).length;
+      assert.ok(words >= 30 && words <= 70, `${question} has ${words} words`);
+      const entry = faq.mainEntity[index];
+      assert.equal(entry['@type'], 'Question');
+      assert.equal(entry.name, question);
+      assert.equal(entry.acceptedAnswer['@type'], 'Answer');
+      assert.equal(entry.acceptedAnswer.text, answer);
+    }
     const app = graph.find(item => item['@type'] === 'WebApplication');
-    assert.equal(app.description, metadata(html, 'description'));
+    assert.equal(app.description, text(metadata(html, 'description')));
     assert.deepEqual(app.offers.map(item => [item.price, item.priceCurrency]),
       paid ? [['0', 'USD'], ['4.99', 'USD']] : [['0', 'USD']]);
-    assert.doesNotMatch(scripts[0][1], /aggregateRating|review|FAQPage/i);
+    assert.doesNotMatch(scripts[0][1], /"(?:aggregateRating|review|ratingValue)"\s*:/i);
     assert.equal(html.includes('Test checkout only'), !paid);
     assert.match(text(html), /\$4\.99 USD once per wall/);
   }
@@ -216,12 +240,14 @@ test('pricing compares the configured walls and only links to real upgrades when
 test('the special edition links to Award Ideas and leaves the homepage hero and capacity unchanged', () => {
   const html = render('/');
   assert.doesNotMatch(home(), /gefei|hackathon/i);
-  assert.match(html, /Awards you could get[\s\S]+Special Edition · 2026[\s\S]+Gefei Hackathon Hero/);
+  assert.match(html, /31 Funny Awards for Friends[\s\S]+Special Edition · 2026[\s\S]+Gefei Hackathon Hero/);
   assert.ok(html.includes(gefeiHero.description));
   assert.ok(html.includes(`href="${library}#gefei-hackathon-hero"`));
-  assert.ok(html.includes(`Browse all ${awards.length} awards`));
+  assert.ok(html.includes(`Browse all ${awards.length} funny awards for friends`));
   assert.equal(config.gold, 30);
   assert.equal(config.free, 12);
+  assert.equal(awards.filter(award => award.id !== gefeiHero.id).length, 30);
+  assert.equal(awards.filter(award => award.id === 'gefei-hackathon-hero').length, 1);
   const ideas = render(library);
   assert.ok(ideas.includes('id="gefei-hackathon-hero"'));
   assert.match(ideas, /<title>31 Funny Awards for Friends/);

@@ -18,13 +18,22 @@ npm run start -- --port 5186
 在 [本地预览](http://127.0.0.1:5186/) 体验。地址仅供这台电脑使用。Worker 读取 dist/server/wrangler.json，迁移位于 dist/.openai/drizzle，本地 D1 位于 .wrangler/state。停止预览后重建并重启，以免 Wrangler 沿用旧静态资源。开发可用 `npm run dev -- --port 5188 --hostname 127.0.0.1`。修改 client 或 scripts/art.mjs 时重跑 `npm run assets`。字体、图标和客户端脚本在 predev / prebuild 自动生成。静态分享卡已保存在 public 目录，改版后可在装有 Chrome 的机器上运行 `npm run cover`。
 
 1. 在普通窗口输入 Maya，选择 Best Listener、Meme Curator 和 Group Chat MVP，保持 Open anytime。创建后保存一次性显示的恢复码，关闭弹窗。点 Invite friends 查看预览并复制链接。
-2. 在另一个浏览器或隐私窗口打开该链接，选 Best Listener，填写颁奖词，保持匿名，预览后点 Give this award。成功后可用 Get my own awards 回建。再次打开原邀请可撤回自己的送奖。
-3. 在第一个窗口刷新，点 Tap to open 核对私信和 1/3。结果分享只包含预览的摘要和公开首页。[My walls](http://127.0.0.1:5186/mine) 供本机重访，[Recover](http://127.0.0.1:5186/recover) 用私密恢复码，更换设备后可从该处恢复。公开墙码只用于 /code 进入邀请。
+2. 在另一个浏览器或隐私窗口打开该链接，选 Best Listener，填写颁奖词，保持匿名，预览后点 Give this award。成功后可用 Create My Own Award Wall 回建。再次打开原邀请可撤回自己的送奖。
+3. 在第一个窗口刷新，点 Tap to open 核对私信和 1/3。普通结果分享只包含预览的摘要和公开首页。[My walls](http://127.0.0.1:5186/mine) 供本机重访，[Recover](http://127.0.0.1:5186/recover) 用私密恢复码，更换设备后可从该处恢复。公开墙码只用于 /code 进入邀请。
 4. 如选择 New Year’s Eve，在创建前确认时区。D1 保存该墙年份和当地 12 月 31 日 20:00 对应的固定 UTC 毫秒。到点停止接收并允许主人打开。即时模式不要求最低人数。满额时移除后可继续接收，手动停止不可逆。
+
+## Gefei Hackathon Hero
+
+[特别奖项](http://127.0.0.1:5186/funny-awards-for-friends#gefei-hackathon-hero) 和原有奖项共用同一套邀请、预测和揭晓流程。新奖项 ID 为 `gefei-hackathon-hero`，读取旧记录时兼容 `hackathon-hero`。无需额外迁移。可选奖项共 31 个，免费墙与 Gold 墙容量仍为 12 和 30 杯。
+
+- Invite friends → Show QR Code 在本地生成公开邀请链接的 PNG 二维码。微信内可长按保存。请勿转发当前管理页。
+- 特别奖项揭晓后，Preview award card 或 Share my results 可预览并下载含昵称的 PNG 卡片。卡片由浏览器绘制，不读取私人寄语或署名。支持文件分享的浏览器还可调用系统分享面板。
+- `AWARDS_EVENTS=1` 启用 D1 统计。建墙、邀请访问和赠送后回建分别沿用 `wall_created`、`invite_opened` 和 `child_wall_created`。分享操作沿用 `invite_action`，其中 `detail` 为 `link`、`text`、`share`、`qr` 或 `qr_download`。保存分享卡记为 `result_shared` 的 `card` 动作。下载按点击记录，无法确认设备是否完成保存。
+- 访客选奖、成功赠送、揭晓分别记录 `award_selected`、`award_sent` 和 `award_opened`。选奖按访客、墙和奖项去重。奖项事件的 `detail` 只含服务端校验的 `award_id`、`award_type`，特别奖项类型为 `special_edition`。撤回或移除时清理相关选择记录及奖项明细。
 
 ## 实现与数据
 
-- `app/[[...slug]]/route.ts` 沿用动态路由分发。`lib/handler.ts` 负责同源写保护、私有响应头、静态内容和服务降级。`lib/site.ts`、`lib/content.ts` 输出初始 HTML。`lib/config.ts` 是站点配置入口，`lib/awards.ts` 是三十项奖的数据源。
+- `app/[[...slug]]/route.ts` 沿用动态路由分发。`lib/handler.ts` 负责同源写保护、私有响应头、静态内容和服务降级。`lib/site.ts`、`lib/content.ts` 输出初始 HTML。`lib/config.ts` 是站点配置入口，`lib/awards.ts` 是所有可选奖项的数据源。
 - `client/` 是按原站模式输出的浏览器模块。`public/style.css`、`public/content.css` 和 `scripts/art.mjs` 控制响应式布局、本地奖杯及动画。DM Serif Display 和 DM Sans 随 OFL、Lucide 随许可在 bundle 中分发。沿用原站本地 QR Code Generator（Kazuhiko Arase，MIT），只编码邀请 URL。
 - `lib/wall-security.ts`、`lib/walls.ts` 适配原有 HttpOnly 浏览器凭证、主人认领与 D1 模式。HTTPS 下独立的 __Host-ma_session 与本地 HTTP 的 ma_session 互不通用。恢复码通过创建会话和随机请求 ID 的 HMAC 生成，服务端只保存摘要，首次提交响应丢失可在当前页面安全重试。没有公开名字找回。访客数据、未开奖杯详情和主人信息分别投影。
 - `drizzle/0000_walls.sql` 增加 ma_walls、ma_owners、ma_trophies、ma_reports、ma_limits、ma_events、ma_referrals。条件写入和唯一索引保护容量与单人单墙规则。移除清除正文并阻止原会话重送，撤回后可重送。删除墙抹掉内容、访问关系和关联事件，保留失效标记。举报记录在 ma_reports，需运营方处理，没有外发通知。
